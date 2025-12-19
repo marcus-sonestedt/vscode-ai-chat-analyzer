@@ -66,14 +66,14 @@ describe('Analyzer Integration Tests', () => {
                 expect(suggestions).to.be.an('array');
                 expect(suggestions.length).to.be.greaterThan(0);
                 
-                // Check that suggestions are meaningful strings
+                // Check that suggestions have meaningful text
                 suggestions.forEach(suggestion => {
-                    expect(suggestion).to.be.a('string');
-                    expect(suggestion.length).to.be.greaterThan(10);
+                    expect(suggestion.text).to.be.a('string');
+                    expect(suggestion.text.length).to.be.greaterThan(10);
                 });
 
                 // Suggestions should reference the agent or the issue
-                const combinedText = suggestions.join(' ').toLowerCase();
+                const combinedText = suggestions.map(s => s.text).join(' ').toLowerCase();
                 const hasRelevantContent = 
                     combinedText.includes('agent') ||
                     combinedText.includes('var') ||
@@ -119,10 +119,10 @@ describe('Analyzer Integration Tests', () => {
                 expect(suggestions).to.be.an('array');
                 expect(suggestions.length).to.be.greaterThan(0);
                 
-                // Check that suggestions are meaningful strings
+                // Check that suggestions have meaningful text
                 suggestions.forEach(suggestion => {
-                    expect(suggestion).to.be.a('string');
-                    expect(suggestion.length).to.be.greaterThan(10);
+                    expect(suggestion.text).to.be.a('string');
+                    expect(suggestion.text.length).to.be.greaterThan(10);
                 });
 
             } catch (error: any) {
@@ -203,8 +203,8 @@ describe('Analyzer Integration Tests', () => {
             console.log('Fake analyzer suggestions:', suggestions);
 
             expect(suggestions).to.be.an('array');
-            expect(suggestions.length).to.equal(1);
-            expect(suggestions[0]).to.equal('This is a faked AGENTS.md update');
+            expect(suggestions.length).to.equal(2);
+            expect(suggestions[0].text).to.equal('This is a faked AGENTS.md update');
         });
 
         it('should work consistently with different inputs', async function() {
@@ -236,8 +236,8 @@ describe('Analyzer Integration Tests', () => {
 
             // Should still return the same hardcoded response
             expect(suggestions).to.be.an('array');
-            expect(suggestions.length).to.equal(1);
-            expect(suggestions[0]).to.equal('This is a faked AGENTS.md update');
+            expect(suggestions.length).to.equal(2);
+            expect(suggestions[0].text).to.equal('This is a faked AGENTS.md update');
         });
 
         it('should validate the entire analysis machinery works without network calls', async function() {
@@ -258,8 +258,10 @@ describe('Analyzer Integration Tests', () => {
             
             // Verify it's a valid suggestion format that can be processed by AgentsMdUpdater
             suggestions.forEach(suggestion => {
-                expect(suggestion).to.be.a('string');
-                expect(suggestion.length).to.be.greaterThan(0);
+                expect(suggestion).to.have.property('id');
+                expect(suggestion).to.have.property('text');
+                expect(suggestion.text).to.be.a('string');
+                expect(suggestion.text.length).to.be.greaterThan(0);
             });
         });
     });

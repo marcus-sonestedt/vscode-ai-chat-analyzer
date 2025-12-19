@@ -15,10 +15,11 @@ export class AgentsMdUpdater {
         this.suggestionProvider = null as any;
     }
 
-    public async updateAgents(analysisResults: any): Promise<void> {
-        const agentsData = this.parser.parseAgents();
-        const suggestions = await this.suggestionProvider.generateSuggestions(analysisResults);
-
+    /**
+     * Update agents with suggestion strings
+     * @param suggestions Array of suggestion strings to add to AGENTS.md
+     */
+    public async updateAgents(suggestions: string[]): Promise<void> {
         if (suggestions.length > 0) {
             this.applySuggestions(suggestions);
         }

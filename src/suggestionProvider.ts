@@ -1,7 +1,7 @@
 import { ChatAnalyzer } from './chatAnalyzer';
 import { AgentsMdParser } from './agentsMdParser';
 import { AgentsMdUpdater } from './agentsMdUpdater';
-import { ChatResponse, ISuggestionAnalyzer } from './types';
+import { ChatResponse, ISuggestionAnalyzer, Suggestion } from './types';
 
 export class SuggestionProvider {
     private chatAnalyzer: ChatAnalyzer;
@@ -21,7 +21,7 @@ export class SuggestionProvider {
         this.analyzer = analyzer;
     }
 
-    public async generateSuggestions(chatResponses: ChatResponse[]): Promise<string[]> {
+    public async generateSuggestions(chatResponses: ChatResponse[]): Promise<Suggestion[]> {
         const responses = chatResponses.map(r => ({ text: r.content || '', accuracy: r.accuracy || 0 }));
         const analysisReport = this.chatAnalyzer.analyzeResponses(responses);
         const agentsData = this.agentsMdParser.getAgentsData();
@@ -30,7 +30,9 @@ export class SuggestionProvider {
         return await this.analyzer.analyzeSuggestions(analysisReport, agentsData, chatResponses);
     }
 
-    public async updateAgentsMd(suggestions: string[]): Promise<void> {
-        await this.agentsMdUpdater.updateAgents(suggestions);
+    public async updateAgentsMd(suggestions: Suggestion[]): Promise<void> {
+        // Convert Suggestion objects to strings for updating
+        const suggestionTexts = suggestions.map(s => s.text);
+        await this.agentsMdUpdater.updateAgents(suggestionTexts);
     }
 }

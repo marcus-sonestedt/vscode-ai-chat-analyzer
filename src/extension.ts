@@ -7,6 +7,7 @@ import { ChatResponse, ISuggestionAnalyzer } from './types';
 import { CopilotSuggestionAnalyzer } from './analyzers/copilotAnalyzer';
 import { LMStudioSuggestionAnalyzer } from './analyzers/lmStudioAnalyzer';
 import { FakeSuggestionAnalyzer } from './analyzers/FakeSuggestionAnalyzer';
+import { showSuggestionSelection, showUpdateSuccess } from './suggestionUi';
 
 // Factory function to create analyzer based on configuration
 function createAnalyzer(): ISuggestionAnalyzer {
@@ -20,6 +21,65 @@ function createAnalyzer(): ISuggestionAnalyzer {
     } else {
         return new CopilotSuggestionAnalyzer();
     }
+}
+
+// Build troubleshooting error message based on analyzer type
+function buildTroubleshootMessage(baseMessage: string, error: any): string {
+    const config = vscode.workspace.getConfiguration('aiChatAnalyzer');
+    const analyzerType = config.get<string>('analyzer') || 'copilot';
+    
+    let troubleshootMsg = baseMessage;
+    if (analyzerType === 'copilot') {
+        troubleshootMsg += 'Check that GitHub Copilot is enabled and you are signed in. ';
+    } else {
+        troubleshootMsg += 'Check that LM Studio is running with a model loaded. ';
+    }
+    troubleshootMsg += `Error: ${error.message || error}`;
+    
+    return troubleshootMsg;
+}
+
+// Create SuggestionProvider for a workspace folder
+function createSuggestionProvider(
+    workspaceFolder: vscode.WorkspaceFolder,
+    chatAnalyzer: ChatAnalyzer,
+    analyzer: ISuggestionAnalyzer
+): SuggestionProvider {
+    const agentsMdPath = vscode.Uri.joinPath(workspaceFolder.uri, 'AGENTS.md').fsPath;
+    const agentsMdParser = new AgentsMdParser(agentsMdPath);
+    const agentsMdUpdater = new AgentsMdUpdater(agentsMdPath);
+    return new SuggestionProvider(chatAnalyzer, agentsMdParser, agentsMdUpdater, analyzer);
+}
+
+// Process suggestions: show UI, let user select, and apply selected suggestions
+async function processSuggestions(
+    suggestionProvider: SuggestionProvider,
+    chatResponses: ChatResponse[]
+): Promise<{ applied: number } | null> {
+    const suggestions = await suggestionProvider.generateSuggestions(chatResponses);
+    
+    if (suggestions.length === 0) {
+        vscode.window.showInformationMessage('No suggestions generated from the analysis.');
+        return { applied: 0 };
+    }
+
+    const selectedSuggestionIds = await showSuggestionSelection(suggestions);
+    
+    if (selectedSuggestionIds === null) {
+        // User cancelled
+        return null;
+    }
+
+    if (selectedSuggestionIds.length === 0) {
+        vscode.window.showInformationMessage('No suggestions selected. AGENTS.md was not updated.');
+        return { applied: 0 };
+    }
+
+    const selectedSuggestions = suggestions.filter(s => selectedSuggestionIds.includes(s.id));
+    await suggestionProvider.updateAgentsMd(selectedSuggestions);
+    showUpdateSuccess(selectedSuggestions.length);
+    
+    return { applied: selectedSuggestions.length };
 }
 
 // Global references for dynamic reconfiguration
@@ -61,10 +121,7 @@ export function activate(context: vscode.ExtensionContext) {
         }
 
         try {
-            const agentsMdPath = vscode.Uri.joinPath(workspaceFolder.uri, 'AGENTS.md').fsPath;
-            const agentsMdParser = new AgentsMdParser(agentsMdPath);
-            const agentsMdUpdater = new AgentsMdUpdater(agentsMdPath);
-            const suggestionProvider = new SuggestionProvider(chatAnalyzer, agentsMdParser, agentsMdUpdater, currentAnalyzer);
+            const suggestionProvider = createSuggestionProvider(workspaceFolder, chatAnalyzer, currentAnalyzer);
 
             // Extract chat response content from metadata
             const chatContent = feedback.result.metadata?.response || 'Unknown response';
@@ -80,28 +137,17 @@ export function activate(context: vscode.ExtensionContext) {
                 accuracy: accuracy
             };
 
-            // Analyze the feedback
-            const suggestions = await suggestionProvider.generateSuggestions([chatResponse]);
-            await agentsMdUpdater.updateAgents(suggestions);
+            const result = await processSuggestions(suggestionProvider, [chatResponse]);
             
-            const feedbackType = feedback.kind === vscode.ChatResultFeedbackKind.Helpful ? 'positive' : 'negative';
-            vscode.window.showInformationMessage(
-                `Recorded ${feedbackType} feedback. AGENTS.md updated with analysis.`
-            );
+            if (result && result.applied > 0) {
+                const feedbackType = feedback.kind === vscode.ChatResultFeedbackKind.Helpful ? 'positive' : 'negative';
+                console.log(`Applied ${result.applied} ${feedbackType} feedback suggestions to AGENTS.md`);
+            }
         } catch (error: any) {
             console.error('Error handling chat feedback:', error);
-            const config = vscode.workspace.getConfiguration('aiChatAnalyzer');
-            const analyzerType = config.get<string>('analyzer') || 'copilot';
-            
-            let troubleshootMsg = 'Failed to analyze chat feedback. ';
-            if (analyzerType === 'copilot') {
-                troubleshootMsg += 'Check that GitHub Copilot is enabled and you are signed in. ';
-            } else {
-                troubleshootMsg += 'Check that LM Studio is running with a model loaded. ';
-            }
-            troubleshootMsg += `Error: ${error.message || error}`;
-            
-            vscode.window.showErrorMessage(troubleshootMsg);
+            vscode.window.showErrorMessage(
+                buildTroubleshootMessage('Failed to analyze chat feedback. ', error)
+            );
         }
     });
 
@@ -114,49 +160,41 @@ export function activate(context: vscode.ExtensionContext) {
         }
         
         try {
-            const agentsMdPath = vscode.Uri.joinPath(workspaceFolder.uri, 'AGENTS.md').fsPath;
-            const agentsMdParser = new AgentsMdParser(agentsMdPath);
-            const agentsMdUpdater = new AgentsMdUpdater(agentsMdPath);
-            const suggestionProvider = new SuggestionProvider(chatAnalyzer, agentsMdParser, agentsMdUpdater, currentAnalyzer);
+            const suggestionProvider = createSuggestionProvider(workspaceFolder, chatAnalyzer, currentAnalyzer);
             
             const chatResponsesInput = await vscode.window.showInputBox({ 
                 prompt: 'Enter AI chat response for manual analysis',
                 placeHolder: 'Paste the chat response here...'
             });
             
-            if (chatResponsesInput) {
-                const accuracy = await vscode.window.showQuickPick(
-                    ['High (0.9)', 'Medium (0.7)', 'Low (0.3)'],
-                    { placeHolder: 'Select accuracy level' }
-                );
-                
-                const accuracyValue = accuracy?.includes('High') ? 0.9 : 
-                                     accuracy?.includes('Medium') ? 0.7 : 0.3;
-                
-                const chatResponse: ChatResponse = {
-                    id: `manual-${Date.now()}`,
-                    content: chatResponsesInput,
-                    accuracy: accuracyValue
-                };
-                
-                const suggestions = await suggestionProvider.generateSuggestions([chatResponse]);
-                await agentsMdUpdater.updateAgents(suggestions);
-                vscode.window.showInformationMessage('AGENTS.md has been updated based on the analysis.');
+            if (!chatResponsesInput) {
+                return;
             }
+
+            const accuracy = await vscode.window.showQuickPick(
+                ['High (0.9)', 'Medium (0.7)', 'Low (0.3)'],
+                { placeHolder: 'Select accuracy level' }
+            );
+            
+            if (!accuracy) {
+                return;
+            }
+
+            const accuracyValue = accuracy.includes('High') ? 0.9 : 
+                                 accuracy.includes('Medium') ? 0.7 : 0.3;
+            
+            const chatResponse: ChatResponse = {
+                id: `manual-${Date.now()}`,
+                content: chatResponsesInput,
+                accuracy: accuracyValue
+            };
+            
+            await processSuggestions(suggestionProvider, [chatResponse]);
         } catch (error: any) {
             console.error('Error in manual analysis:', error);
-            const config = vscode.workspace.getConfiguration('aiChatAnalyzer');
-            const analyzerType = config.get<string>('analyzer') || 'copilot';
-            
-            let troubleshootMsg = 'Failed to analyze chat response. ';
-            if (analyzerType === 'copilot') {
-                troubleshootMsg += 'Check that GitHub Copilot is enabled and you are signed in. ';
-            } else {
-                troubleshootMsg += 'Check that LM Studio is running with a model loaded. ';
-            }
-            troubleshootMsg += `Error: ${error.message || error}`;
-            
-            vscode.window.showErrorMessage(troubleshootMsg);
+            vscode.window.showErrorMessage(
+                buildTroubleshootMessage('Failed to analyze chat response. ', error)
+            );
         }
     });
 

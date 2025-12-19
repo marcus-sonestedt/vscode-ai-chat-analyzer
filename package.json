@@ -3,7 +3,7 @@
   "displayName": "VS Code AI Chat Analyzer",
   "description": "An extension that analyzes AI chat responses and suggests updates to AGENTS.md based on accuracy.",
   "version": "0.1.0",
-  "publisher": "Keep-Social-Dev",
+  "publisher": "Marcus-Sonestedt",
   "engines": {
     "vscode": "^1.60.0"
   },
@@ -11,7 +11,7 @@
     "onCommand:vscode-ai-chat-analyzer.analyzeChat",
     "onChatParticipant"
   ],
-  "main": "./src/extension.ts",
+  "main": "./dist/src/extension.js",
   "contributes": {
     "commands": [
       {
@@ -38,7 +38,7 @@
         },
         "aiChatAnalyzer.copilotModel": {
           "type": "string",
-          "default": "gpt-4o-mini",
+          "default": "gpt-5-mini",
           "description": "The GitHub Copilot model family to use (e.g., 'gpt-4o-mini', 'gpt-4o', 'gpt-3.5-turbo'). Only used when analyzer is set to 'copilot'."
         },
         "aiChatAnalyzer.lmStudioEndpoint": {

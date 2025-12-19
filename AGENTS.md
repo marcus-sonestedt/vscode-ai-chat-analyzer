@@ -252,3 +252,4 @@ When contributing, ensure:
 - Code compiles without errors (`npm run compile`)
 - Documentation is updated
 - AGENTS.md reflects any new patterns or components
+

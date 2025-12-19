@@ -1,4 +1,5 @@
 import * as path from 'path';
+import * as os from 'os';
 import { runTests } from '@vscode/test-electron';
 
 async function main() {
@@ -13,11 +14,18 @@ async function main() {
         console.log('Extension path:', extensionDevelopmentPath);
         console.log('Test path:', extensionTestsPath);
 
+        // Try to use user's extensions directory to get Copilot
+        const userExtensionsDir = path.join(os.homedir(), '.vscode', 'extensions');
+        console.log('User extensions directory:', userExtensionsDir);
+
         // Download VS Code, unzip it and run the integration test
         await runTests({
             extensionDevelopmentPath,
             extensionTestsPath,
-            launchArgs: ['--disable-extensions'] // Run without other extensions for cleaner test environment
+            launchArgs: [
+                // Use user's extensions directory to get access to installed extensions like Copilot
+                `--extensions-dir=${userExtensionsDir}`
+            ]
         });
 
         console.log('Integration tests completed successfully');

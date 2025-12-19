@@ -16,10 +16,17 @@ export interface AnalysisReport {
     suggestions: string[];
 }
 
+export interface Suggestion {
+    id: string;
+    text: string;
+    description?: string;
+    reasoning?: string;
+}
+
 export interface ISuggestionAnalyzer {
     analyzeSuggestions(
         analysisReport: { totalResponses: number; accurateResponses: number; accuracyRate: number; lowAccuracyResponses?: any[] },
         agentsData: any,
         chatResponses: ChatResponse[]
-    ): Promise<string[]>;
+    ): Promise<Suggestion[]>;
 }

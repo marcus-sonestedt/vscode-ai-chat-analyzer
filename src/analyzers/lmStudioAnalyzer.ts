@@ -1,4 +1,4 @@
-import { ChatResponse, ISuggestionAnalyzer } from '../types';
+import { ChatResponse, ISuggestionAnalyzer, Suggestion } from '../types';
 import { PromptBuilder } from './promptBuilder';
 import * as vscode from 'vscode';
 
@@ -33,7 +33,7 @@ export class LMStudioSuggestionAnalyzer implements ISuggestionAnalyzer {
         analysisReport: { totalResponses: number; accurateResponses: number; accuracyRate: number; lowAccuracyResponses?: any[] },
         agentsData: any,
         chatResponses: ChatResponse[]
-    ): Promise<string[]> {
+    ): Promise<Suggestion[]> {
         // Read configuration on each call for on-the-fly updates
         const config = vscode.workspace.getConfiguration('aiChatAnalyzer');
         const endpoint = config.get<string>('lmStudioEndpoint') || 'http://localhost:1234';
@@ -129,16 +129,24 @@ export class LMStudioSuggestionAnalyzer implements ISuggestionAnalyzer {
             const content = data.choices[0].message.content;
             
             // Parse suggestions (one per line, filtering empty lines)
-            const suggestions = content
+            const suggestionTexts = content
                 .split('\n')
                 .map(s => s.trim())
                 .filter(s => s.length > 0 && !s.match(/^[\d\-\*\.]+\s/)); // Remove numbering/bullets
 
-            console.log('[LMStudio] Parsed suggestions:', suggestions);
+            console.log('[LMStudio] Parsed suggestions:', suggestionTexts);
 
-            if (suggestions.length === 0) {
+            if (suggestionTexts.length === 0) {
                 throw new Error('LM Studio returned no valid suggestions. The model may need better prompting or fine-tuning.');
             }
+
+            // Convert to Suggestion objects
+            const suggestions: Suggestion[] = suggestionTexts.map((text, index) => ({
+                id: `suggestion-${Date.now()}-${index}`,
+                text: text,
+                description: `Suggestion based on feedback analysis`,
+                reasoning: `Generated from chat response analysis with accuracy score`
+            }));
 
             return suggestions;
 
