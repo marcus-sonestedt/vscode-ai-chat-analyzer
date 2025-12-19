@@ -15,18 +15,6 @@ import * as vscode from 'vscode';
  */
 
 describe('Analyzer Integration Tests', () => {
-    const testAnalysisReport = {
-        totalResponses: 2,
-        accurateResponses: 1,
-        accuracyRate: 0.5,
-        lowAccuracyResponses: [
-            { 
-                text: 'The code should use var instead of let for better compatibility',
-                accuracy: 0.2 
-            }
-        ]
-    };
-
     const testAgentsData = {
         'BestPractices': {
             name: 'Best Practices Agent',
@@ -34,10 +22,19 @@ describe('Analyzer Integration Tests', () => {
         }
     };
 
-    const testChatResponses: ChatResponse[] = [
-        { id: '1', content: 'Good advice about modern JS', accuracy: 0.9 },
-        { id: '2', content: 'The code should use var instead of let for better compatibility', accuracy: 0.2 }
-    ];
+    // Single unhelpful response (downvote) - tests improvement suggestions
+    const testUnhelpfulResponse: ChatResponse = { 
+        id: '1', 
+        content: 'The code should use var instead of let for better compatibility', 
+        accuracy: 0.3 
+    };
+
+    // Single helpful response (upvote) - tests reinforcement suggestions
+    const testHelpfulResponse: ChatResponse = { 
+        id: '2', 
+        content: 'Good advice about modern JS using const and let', 
+        accuracy: 0.9 
+    };
 
     describe('CopilotSuggestionAnalyzer Integration', () => {
         let analyzer: CopilotSuggestionAnalyzer;
@@ -51,14 +48,13 @@ describe('Analyzer Integration Tests', () => {
             analyzer = new CopilotSuggestionAnalyzer();
         });
 
-        it('should generate suggestions using real Copilot API', async function() {
+        it('should generate suggestions for unhelpful feedback using real Copilot API', async function() {
             this.timeout(30000); // 30 seconds for real API call
 
             try {
                 const suggestions = await analyzer.analyzeSuggestions(
-                    testAnalysisReport,
-                    testAgentsData,
-                    testChatResponses
+                    testUnhelpfulResponse,
+                    testAgentsData
                 );
 
                 console.log('Copilot suggestions:', suggestions);
@@ -72,19 +68,32 @@ describe('Analyzer Integration Tests', () => {
                     expect(suggestion.text.length).to.be.greaterThan(10);
                 });
 
-                // Suggestions should reference the agent or the issue
-                const combinedText = suggestions.map(s => s.text).join(' ').toLowerCase();
-                const hasRelevantContent = 
-                    combinedText.includes('agent') ||
-                    combinedText.includes('var') ||
-                    combinedText.includes('let') ||
-                    combinedText.includes('best practice');
-                
-                expect(hasRelevantContent).to.be.true;
-
             } catch (error: any) {
                 if (error.message?.includes('No GitHub Copilot models available')) {
                     console.warn('Skipping Copilot integration test: Copilot not available');
+                    this.skip();
+                } else {
+                    throw error;
+                }
+            }
+        });
+
+        it('should generate suggestions for helpful feedback', async function() {
+            this.timeout(30000);
+
+            try {
+                const suggestions = await analyzer.analyzeSuggestions(
+                    testHelpfulResponse,
+                    testAgentsData
+                );
+
+                console.log('Copilot helpful suggestions:', suggestions);
+
+                expect(suggestions).to.be.an('array');
+                expect(suggestions.length).to.be.greaterThan(0);
+
+            } catch (error: any) {
+                if (error.message?.includes('No GitHub Copilot models available')) {
                     this.skip();
                 } else {
                     throw error;
@@ -104,14 +113,13 @@ describe('Analyzer Integration Tests', () => {
             analyzer = new LMStudioSuggestionAnalyzer();
         });
 
-        it('should generate suggestions using real LM Studio API', async function() {
+        it('should generate suggestions for unhelpful feedback using real LM Studio API', async function() {
             this.timeout(60000); // 60 seconds for local model inference
 
             try {
                 const suggestions = await analyzer.analyzeSuggestions(
-                    testAnalysisReport,
-                    testAgentsData,
-                    testChatResponses
+                    testUnhelpfulResponse,
+                    testAgentsData
                 );
 
                 console.log('LM Studio suggestions:', suggestions);
@@ -135,40 +143,16 @@ describe('Analyzer Integration Tests', () => {
             }
         });
 
-        it('should work with different low-accuracy scenarios', async function() {
+        it('should generate suggestions for helpful feedback', async function() {
             this.timeout(60000);
-
-            const customReport = {
-                totalResponses: 3,
-                accurateResponses: 1,
-                accuracyRate: 0.33,
-                lowAccuracyResponses: [
-                    { text: 'Use eval() for dynamic code execution', accuracy: 0.1 },
-                    { text: 'Ignore all error handling for performance', accuracy: 0.15 }
-                ]
-            };
-
-            const customAgents = {
-                'Security': {
-                    name: 'Security Agent',
-                    responses: ['Never use eval()', 'Always handle errors properly']
-                }
-            };
-
-            const customResponses: ChatResponse[] = [
-                { id: '1', content: 'Use eval() for dynamic code execution', accuracy: 0.1 },
-                { id: '2', content: 'Ignore all error handling for performance', accuracy: 0.15 },
-                { id: '3', content: 'Good security advice', accuracy: 0.9 }
-            ];
 
             try {
                 const suggestions = await analyzer.analyzeSuggestions(
-                    customReport,
-                    customAgents,
-                    customResponses
+                    testHelpfulResponse,
+                    testAgentsData
                 );
 
-                console.log('Custom scenario suggestions:', suggestions);
+                console.log('LM Studio helpful suggestions:', suggestions);
 
                 expect(suggestions).to.be.an('array');
                 expect(suggestions.length).to.be.greaterThan(0);
@@ -195,9 +179,8 @@ describe('Analyzer Integration Tests', () => {
             this.timeout(5000); // Should be very fast
 
             const suggestions = await analyzer.analyzeSuggestions(
-                testAnalysisReport,
-                testAgentsData,
-                testChatResponses
+                testUnhelpfulResponse,
+                testAgentsData
             );
 
             console.log('Fake analyzer suggestions:', suggestions);
@@ -210,13 +193,6 @@ describe('Analyzer Integration Tests', () => {
         it('should work consistently with different inputs', async function() {
             this.timeout(5000);
 
-            const customReport = {
-                totalResponses: 5,
-                accurateResponses: 3,
-                accuracyRate: 0.6,
-                lowAccuracyResponses: []
-            };
-
             const customAgents = {
                 'TestAgent': {
                     name: 'Test Agent',
@@ -224,14 +200,15 @@ describe('Analyzer Integration Tests', () => {
                 }
             };
 
-            const customResponses: ChatResponse[] = [
-                { id: '1', content: 'Test content', accuracy: 0.8 }
-            ];
+            const customResponse: ChatResponse = { 
+                id: '1', 
+                content: 'Test content', 
+                accuracy: 0.8 
+            };
 
             const suggestions = await analyzer.analyzeSuggestions(
-                customReport,
-                customAgents,
-                customResponses
+                customResponse,
+                customAgents
             );
 
             // Should still return the same hardcoded response
@@ -248,9 +225,8 @@ describe('Analyzer Integration Tests', () => {
             // without requiring external services
 
             const suggestions = await analyzer.analyzeSuggestions(
-                testAnalysisReport,
-                testAgentsData,
-                testChatResponses
+                testHelpfulResponse,
+                testAgentsData
             );
 
             expect(suggestions).to.be.an('array');

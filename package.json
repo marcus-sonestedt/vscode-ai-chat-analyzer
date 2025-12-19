@@ -16,7 +16,7 @@
     "commands": [
       {
         "command": "vscode-ai-chat-analyzer.analyzeChat",
-        "title": "Analyze AI Chat"
+        "title": "AI Chat Analyzer: Ask for chat history and analyze"
       }
     ],
     "chatParticipants": [

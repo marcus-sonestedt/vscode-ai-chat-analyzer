@@ -6,7 +6,7 @@ import * as vscode from 'vscode';
 
 /**
  * Tests for LMStudioSuggestionAnalyzer
- * These tests verify the AI can analyze chat responses and suggest additions to AGENTS.md
+ * These tests verify the AI can analyze a single chat response and suggest additions to AGENTS.md
  * based on user feedback (upvotes/downvotes).
  */
 describe('LMStudioSuggestionAnalyzer', () => {
@@ -44,13 +44,6 @@ describe('LMStudioSuggestionAnalyzer', () => {
     });
 
     describe('analyzeSuggestions', () => {
-        const mockAnalysisReport = {
-            totalResponses: 10,
-            accurateResponses: 7,
-            accuracyRate: 0.7,
-            lowAccuracyResponses: []
-        };
-
         const mockAgentsData = {
             testAgent: {
                 name: 'Test Agent',
@@ -58,12 +51,21 @@ describe('LMStudioSuggestionAnalyzer', () => {
             }
         };
 
-        const mockChatResponses: ChatResponse[] = [
-            { id: '1', content: 'User asked about testing', accuracy: 0.9 },
-            { id: '2', content: 'User asked about mocking', accuracy: 0.3 }
-        ];
+        // Single chat response (unhelpful - downvote)
+        const mockUnhelpfulResponse: ChatResponse = { 
+            id: '1', 
+            content: 'User asked about mocking but got incorrect advice', 
+            accuracy: 0.3 
+        };
 
-        it('should generate suggestions using LM Studio', async () => {
+        // Single chat response (helpful - upvote)
+        const mockHelpfulResponse: ChatResponse = { 
+            id: '2', 
+            content: 'Great explanation of testing patterns', 
+            accuracy: 0.9 
+        };
+
+        it('should generate suggestions for unhelpful feedback', async () => {
             const mockResponse = {
                 choices: [
                     {
@@ -83,9 +85,8 @@ describe('LMStudioSuggestionAnalyzer', () => {
             } as Response);
 
             const suggestions = await analyzer.analyzeSuggestions(
-                mockAnalysisReport,
-                mockAgentsData,
-                mockChatResponses
+                mockUnhelpfulResponse,
+                mockAgentsData
             );
 
             expect(suggestions).to.be.an('array');
@@ -101,6 +102,35 @@ describe('LMStudioSuggestionAnalyzer', () => {
             expect(options.method).to.equal('POST');
         });
 
+        it('should generate suggestions for helpful feedback', async () => {
+            const mockResponse = {
+                choices: [
+                    {
+                        message: {
+                            role: 'assistant',
+                            content: 'Document the successful testing pattern\nReinforce clear explanation style'
+                        },
+                        finish_reason: 'stop'
+                    }
+                ]
+            };
+
+            fetchStub.resolves({
+                ok: true,
+                status: 200,
+                json: async () => mockResponse
+            } as Response);
+
+            const suggestions = await analyzer.analyzeSuggestions(
+                mockHelpfulResponse,
+                mockAgentsData
+            );
+
+            expect(suggestions).to.be.an('array');
+            expect(suggestions).to.have.lengthOf(2);
+            expect(suggestions[0].text).to.equal('Document the successful testing pattern');
+        });
+
         it('should handle connection refused error', async () => {
             const connectionError = new Error('Connection refused');
             (connectionError as any).cause = { code: 'ECONNREFUSED' };
@@ -108,9 +138,8 @@ describe('LMStudioSuggestionAnalyzer', () => {
 
             try {
                 await analyzer.analyzeSuggestions(
-                    mockAnalysisReport,
-                    mockAgentsData,
-                    mockChatResponses
+                    mockUnhelpfulResponse,
+                    mockAgentsData
                 );
                 expect.fail('Should have thrown an error');
             } catch (error: any) {
@@ -128,9 +157,8 @@ describe('LMStudioSuggestionAnalyzer', () => {
 
             try {
                 await analyzer.analyzeSuggestions(
-                    mockAnalysisReport,
-                    mockAgentsData,
-                    mockChatResponses
+                    mockUnhelpfulResponse,
+                    mockAgentsData
                 );
                 expect.fail('Should have thrown an error');
             } catch (error: any) {
@@ -149,9 +177,8 @@ describe('LMStudioSuggestionAnalyzer', () => {
 
             try {
                 await analyzer.analyzeSuggestions(
-                    mockAnalysisReport,
-                    mockAgentsData,
-                    mockChatResponses
+                    mockUnhelpfulResponse,
+                    mockAgentsData
                 );
                 expect.fail('Should have thrown an error');
             } catch (error: any) {
@@ -172,9 +199,8 @@ describe('LMStudioSuggestionAnalyzer', () => {
 
             try {
                 await analyzer.analyzeSuggestions(
-                    mockAnalysisReport,
-                    mockAgentsData,
-                    mockChatResponses
+                    mockUnhelpfulResponse,
+                    mockAgentsData
                 );
                 expect.fail('Should have thrown an error');
             } catch (error: any) {
@@ -203,9 +229,8 @@ describe('LMStudioSuggestionAnalyzer', () => {
             } as Response);
 
             const suggestions = await analyzer.analyzeSuggestions(
-                mockAnalysisReport,
-                mockAgentsData,
-                mockChatResponses
+                mockUnhelpfulResponse,
+                mockAgentsData
             );
 
             // Should only contain the clean suggestion
@@ -226,9 +251,8 @@ describe('LMStudioSuggestionAnalyzer', () => {
 
             try {
                 await analyzer.analyzeSuggestions(
-                    mockAnalysisReport,
-                    mockAgentsData,
-                    mockChatResponses
+                    mockUnhelpfulResponse,
+                    mockAgentsData
                 );
                 expect.fail('Should have thrown an error');
             } catch (error: any) {
@@ -253,55 +277,14 @@ describe('LMStudioSuggestionAnalyzer', () => {
 
             try {
                 await analyzer.analyzeSuggestions(
-                    mockAnalysisReport,
-                    mockAgentsData,
-                    mockChatResponses
+                    mockUnhelpfulResponse,
+                    mockAgentsData
                 );
                 expect.fail('Should have thrown an error');
             } catch (error: any) {
                 expect(error.message).to.include('API error');
                 expect(error.message).to.include('Model not loaded');
             }
-        });
-
-        it('should handle low accuracy responses when suggesting improvements', async () => {
-            const lowAccuracyReport = {
-                totalResponses: 5,
-                accurateResponses: 2,
-                accuracyRate: 0.4,
-                lowAccuracyResponses: [
-                    { text: 'Incorrect advice about testing', accuracy: 0.2 }
-                ]
-            };
-
-            const mockResponse = {
-                choices: [
-                    {
-                        message: {
-                            role: 'assistant',
-                            content: 'Clarify testing guidelines\nAdd common pitfalls section'
-                        },
-                        finish_reason: 'stop'
-                    }
-                ]
-            };
-
-            fetchStub.resolves({
-                ok: true,
-                status: 200,
-                json: async () => mockResponse
-            } as Response);
-
-            const suggestions = await analyzer.analyzeSuggestions(
-                lowAccuracyReport,
-                mockAgentsData,
-                mockChatResponses
-            );
-
-            expect(suggestions).to.be.an('array');
-            expect(suggestions).to.have.lengthOf(2);
-            expect(suggestions[0].text).to.equal('Clarify testing guidelines');
-            expect(suggestions[1].text).to.equal('Add common pitfalls section');
         });
 
         it('should pass correct request body to LM Studio', async () => {
@@ -324,9 +307,8 @@ describe('LMStudioSuggestionAnalyzer', () => {
             } as Response);
 
             await analyzer.analyzeSuggestions(
-                mockAnalysisReport,
-                mockAgentsData,
-                mockChatResponses
+                mockUnhelpfulResponse,
+                mockAgentsData
             );
 
             const [, options] = fetchStub.firstCall.args;

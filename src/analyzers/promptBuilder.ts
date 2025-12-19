@@ -1,68 +1,74 @@
-import { ChatResponse } from '../types';
+import { ChatResponse, getFeedbackType } from '../types';
 
 export class PromptBuilder {
     private static readonly MAX_TOKENS = 4096;
     
     /**
-     * Builds a prompt with static few-shot examples for LLM-based suggestion generation
+     * Builds a prompt for single-response analysis based on user feedback
      */
     public static buildPrompt(
-        analysisReport: { totalResponses: number; accurateResponses: number; accuracyRate: number; lowAccuracyResponses?: any[] },
-        agentsData: any,
-        chatResponses: ChatResponse[]
+        chatResponse: ChatResponse,
+        agentsData: any
     ): { systemPrompt: string; userPrompt: string } {
         
+        const feedbackType = getFeedbackType(chatResponse.accuracy);
+        const isHelpful = feedbackType === 'helpful';
+        
         const systemPrompt = `You are an expert AI system analyzer that helps improve AI agent guidance documentation (AGENTS.md). 
-Your task is to analyze chat response accuracy data and generate specific, actionable suggestions for improving the AGENTS.md file.
+Your task is to analyze a single chat response that received ${isHelpful ? 'POSITIVE' : 'NEGATIVE'} feedback and generate specific, actionable suggestions for improving the AGENTS.md file.
+
+${isHelpful ? `For POSITIVE feedback (helpful responses):
+- Identify what the AI did well that should be reinforced
+- Suggest adding guidance that captures successful patterns
+- Document effective approaches for future reference` : `For NEGATIVE feedback (unhelpful responses):
+- Identify what went wrong or was missing
+- Suggest guidance to prevent similar issues
+- Recommend clarifications or additional context needed`}
 
 Generate suggestions that:
-1. Identify which agent sections need improvement based on low-accuracy responses
-2. Provide specific guidance on what should be added or clarified
-3. Reference actual response content when suggesting improvements
-4. Are concrete and actionable (not vague recommendations)
+1. Are specific and actionable (not vague recommendations)
+2. Reference the actual response content
+3. Can be directly appended to AGENTS.md
+4. Help improve future AI responses
 
 Examples of good suggestions:
 
-Example 1:
-Low-accuracy response about error handling (accuracy: 0.3) - The agent failed to provide proper try-catch guidance
-Suggestion: "Add a section to the Error Handling Agent explaining try-catch best practices with TypeScript, including examples of proper error type narrowing and async error handling patterns."
+Example 1 (Negative feedback - accuracy: 0.3):
+Response failed to provide proper error handling guidance.
+Suggestion: "Add guidance about try-catch best practices with TypeScript, including examples of proper error type narrowing and async error handling patterns."
 
-Example 2:
-Low-accuracy response about parsing nested JSON (accuracy: 0.2) - The agent provided incorrect parsing logic
-Suggestion: "Update the Parser Agent section with examples of handling deeply nested objects, including recursive parsing patterns and type-safe approaches using TypeScript generics."
+Example 2 (Positive feedback - accuracy: 0.9):
+Response correctly explained API rate limiting.
+Suggestion: "Document the successful pattern: when explaining rate limiting, include specific HTTP status codes (429), retry-after headers, and exponential backoff examples."
 
-Example 3:
-Multiple low-accuracy responses about API integration (accuracy: 0.4, 0.3) - The agent didn't explain rate limiting
-Suggestion: "Enhance the API Integration Agent section with guidance on implementing rate limiting, exponential backoff, and proper error handling for HTTP 429 responses."
-
-Now analyze the provided data and generate similar specific, actionable suggestions.`;
+Now analyze the provided response and generate specific, actionable suggestions.`;
 
         const agentSections = Object.keys(agentsData).map(key => {
             const agent = agentsData[key];
-            return `### ${agent.name}\n${agent.responses.join('\n').substring(0, 200)}...`;
+            const responses = agent.responses || [];
+            return `### ${agent.name}\n${responses.join('\n').substring(0, 200)}${responses.join('\n').length > 200 ? '...' : ''}`;
         }).join('\n\n');
 
-        const lowAccuracyDetails = (analysisReport.lowAccuracyResponses || [])
-            .map((r, i) => `Response ${i + 1}: "${r.text.substring(0, 150)}..." (accuracy: ${r.accuracy})`)
-            .join('\n');
+        const content = chatResponse.content || '';
+        const truncatedContent = content.length > 500 
+            ? content.substring(0, 500) + '...' 
+            : content;
 
-        const userPrompt = `Analysis Report:
-- Total responses analyzed: ${analysisReport.totalResponses}
-- Accurate responses (≥0.8): ${analysisReport.accurateResponses}
-- Overall accuracy rate: ${(analysisReport.accuracyRate * 100).toFixed(1)}%
-- Low-accuracy responses (<0.5): ${analysisReport.lowAccuracyResponses?.length || 0}
+        const userPrompt = `User Feedback: ${isHelpful ? 'HELPFUL (upvote)' : 'UNHELPFUL (downvote)'}
+Accuracy Score: ${chatResponse.accuracy}
+
+Chat Response:
+"${truncatedContent}"
 
 Current AGENTS.md structure:
-${agentSections}
+${agentSections || 'No existing agent sections found.'}
 
-Low-Accuracy Response Details:
-${lowAccuracyDetails || 'None'}
+Based on this ${isHelpful ? 'successful' : 'unsuccessful'} response, generate 2-4 specific suggestions for ${isHelpful ? 'reinforcing what worked well' : 'improving future responses'} in the AGENTS.md file.
 
-Based on this analysis, generate 3-5 specific, actionable suggestions for improving the AGENTS.md file. Each suggestion should:
-- Reference specific agent sections that need updates
-- Explain what content should be added or clarified
-- Be based on the actual low-accuracy responses
-- Be concrete and implementable
+Each suggestion should:
+- Be a complete, self-contained piece of guidance
+- Reference the specific issue or success from the response
+- Be ready to append directly to AGENTS.md
 
 Return only the suggestions, one per line, without numbering or bullet points.`;
 
@@ -71,7 +77,7 @@ Return only the suggestions, one per line, without numbering or bullet points.`;
         if (estimatedTokens > this.MAX_TOKENS) {
             throw new Error(
                 `Prompt exceeds token limit: estimated ${estimatedTokens} tokens (max: ${this.MAX_TOKENS}). ` +
-                `Consider reducing AGENTS.md file size or number of responses.`
+                `Consider reducing AGENTS.md file size.`
             );
         }
 

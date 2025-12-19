@@ -4,9 +4,8 @@ import { PromptBuilder } from './promptBuilder';
 
 export class CopilotSuggestionAnalyzer implements ISuggestionAnalyzer {
     async analyzeSuggestions(
-        analysisReport: { totalResponses: number; accurateResponses: number; accuracyRate: number; lowAccuracyResponses?: any[] },
-        agentsData: any,
-        chatResponses: ChatResponse[]
+        chatResponse: ChatResponse,
+        agentsData: any
     ): Promise<Suggestion[]> {
         // Get configured model
         const config = vscode.workspace.getConfiguration('aiChatAnalyzer');
@@ -48,11 +47,10 @@ export class CopilotSuggestionAnalyzer implements ISuggestionAnalyzer {
         const model = models[0];
         console.log('[Copilot] Selected model:', model.id, 'vendor:', model.vendor, 'family:', model.family);
 
-        // Build prompt
+        // Build prompt for single response
         const { systemPrompt, userPrompt } = PromptBuilder.buildPrompt(
-            analysisReport,
-            agentsData,
-            chatResponses
+            chatResponse,
+            agentsData
         );
 
         console.log('[Copilot] System prompt length:', systemPrompt.length, 'chars');

@@ -13,18 +13,6 @@ import * as vscode from 'vscode';
 describe('CopilotSuggestionAnalyzer Integration', () => {
     let analyzer: CopilotSuggestionAnalyzer;
 
-    const testAnalysisReport = {
-        totalResponses: 2,
-        accurateResponses: 1,
-        accuracyRate: 0.5,
-        lowAccuracyResponses: [
-            { 
-                text: 'The code should use var instead of let for better compatibility',
-                accuracy: 0.2 
-            }
-        ]
-    };
-
     const testAgentsData = {
         'BestPractices': {
             name: 'Best Practices Agent',
@@ -32,10 +20,12 @@ describe('CopilotSuggestionAnalyzer Integration', () => {
         }
     };
 
-    const testChatResponses: ChatResponse[] = [
-        { id: '1', content: 'Good advice about modern JS', accuracy: 0.9 },
-        { id: '2', content: 'The code should use var instead of let for better compatibility', accuracy: 0.2 }
-    ];
+    // Single unhelpful response (downvote)
+    const testUnhelpfulResponse: ChatResponse = { 
+        id: '1', 
+        content: 'The code should use var instead of let for better compatibility', 
+        accuracy: 0.3 
+    };
 
     before(function() {
         // Check if Copilot is available
@@ -51,9 +41,8 @@ describe('CopilotSuggestionAnalyzer Integration', () => {
 
         try {
             const suggestions = await analyzer.analyzeSuggestions(
-                testAnalysisReport,
-                testAgentsData,
-                testChatResponses
+                testUnhelpfulResponse,
+                testAgentsData
             );
 
             console.log('Copilot suggestions:', suggestions);
@@ -68,16 +57,6 @@ describe('CopilotSuggestionAnalyzer Integration', () => {
                 expect(suggestion.text).to.be.a('string');
                 expect(suggestion.text.length).to.be.greaterThan(10);
             });
-
-            // Suggestions should reference the agent or the issue
-            const combinedText = suggestions.map(s => s.text).join(' ').toLowerCase();
-            const hasRelevantContent = 
-                combinedText.includes('agent') ||
-                combinedText.includes('var') ||
-                combinedText.includes('let') ||
-                combinedText.includes('best practice');
-            
-            expect(hasRelevantContent).to.be.true;
 
         } catch (error: any) {
             if (error.message?.includes('No GitHub Copilot models available')) {

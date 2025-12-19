@@ -1,41 +1,32 @@
-interface Response {
-    text: string;
-    accuracy: number;
-}
+import { ChatResponse, FeedbackType, getFeedbackType } from './types';
 
+/**
+ * ChatAnalyzer - Simplified for single-response analysis
+ * 
+ * Provides utility methods for analyzing individual chat responses
+ * based on binary feedback (helpful/unhelpful).
+ */
 export class ChatAnalyzer {
     constructor() {}
 
-    analyzeResponses(responses: Response[]): { 
-        totalResponses: number; 
-        accurateResponses: number; 
-        accuracyRate: number;
-        lowAccuracyResponses?: Response[];
-    } {
-        const totalResponses = responses.length;
-        
-        if (totalResponses === 0) {
-            return {
-                totalResponses: 0,
-                accurateResponses: 0,
-                accuracyRate: 0
-            };
-        }
+    /**
+     * Determines the feedback type from a chat response
+     */
+    getFeedbackType(response: ChatResponse): FeedbackType {
+        return getFeedbackType(response.accuracy);
+    }
 
-        const accurateResponses = responses.filter(r => r.accuracy >= 0.8).length;
-        const accuracyRate = Math.round((accurateResponses / totalResponses) * 100) / 100;
-        const lowAccuracyResponses = responses.filter(r => r.accuracy < 0.5);
+    /**
+     * Checks if a response was marked as helpful
+     */
+    isHelpful(response: ChatResponse): boolean {
+        return response.accuracy >= 0.5;
+    }
 
-        const result: any = {
-            totalResponses,
-            accurateResponses,
-            accuracyRate
-        };
-
-        if (lowAccuracyResponses.length > 0) {
-            result.lowAccuracyResponses = lowAccuracyResponses;
-        }
-
-        return result;
+    /**
+     * Checks if a response was marked as unhelpful (needs improvement)
+     */
+    isUnhelpful(response: ChatResponse): boolean {
+        return response.accuracy < 0.5;
     }
 }

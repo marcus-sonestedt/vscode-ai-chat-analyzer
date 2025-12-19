@@ -13,18 +13,6 @@ import * as vscode from 'vscode';
 describe('LMStudioSuggestionAnalyzer Integration', () => {
     let analyzer: LMStudioSuggestionAnalyzer;
 
-    const testAnalysisReport = {
-        totalResponses: 2,
-        accurateResponses: 1,
-        accuracyRate: 0.5,
-        lowAccuracyResponses: [
-            { 
-                text: 'The code should use var instead of let for better compatibility',
-                accuracy: 0.2 
-            }
-        ]
-    };
-
     const testAgentsData = {
         'BestPractices': {
             name: 'Best Practices Agent',
@@ -32,10 +20,19 @@ describe('LMStudioSuggestionAnalyzer Integration', () => {
         }
     };
 
-    const testChatResponses: ChatResponse[] = [
-        { id: '1', content: 'Good advice about modern JS', accuracy: 0.9 },
-        { id: '2', content: 'The code should use var instead of let for better compatibility', accuracy: 0.2 }
-    ];
+    // Single unhelpful response (downvote)
+    const testUnhelpfulResponse: ChatResponse = { 
+        id: '1', 
+        content: 'The code should use var instead of let for better compatibility', 
+        accuracy: 0.3 
+    };
+
+    // Security issue response (downvote)
+    const testSecurityResponse: ChatResponse = { 
+        id: '2', 
+        content: 'Use eval() for dynamic code execution', 
+        accuracy: 0.3 
+    };
 
     before(function() {
         const config = vscode.workspace.getConfiguration('aiChatAnalyzer');
@@ -50,9 +47,8 @@ describe('LMStudioSuggestionAnalyzer Integration', () => {
 
         try {
             const suggestions = await analyzer.analyzeSuggestions(
-                testAnalysisReport,
-                testAgentsData,
-                testChatResponses
+                testUnhelpfulResponse,
+                testAgentsData
             );
 
             console.log('LM Studio suggestions:', suggestions);
@@ -78,40 +74,23 @@ describe('LMStudioSuggestionAnalyzer Integration', () => {
         }
     });
 
-    it('should work with different low-accuracy scenarios', async function() {
+    it('should work with security-related feedback', async function() {
         this.timeout(60000);
 
-        const customReport = {
-            totalResponses: 3,
-            accurateResponses: 1,
-            accuracyRate: 0.33,
-            lowAccuracyResponses: [
-                { text: 'Use eval() for dynamic code execution', accuracy: 0.1 },
-                { text: 'Ignore all error handling for performance', accuracy: 0.15 }
-            ]
-        };
-
-        const customAgents = {
+        const securityAgents = {
             'Security': {
                 name: 'Security Agent',
                 responses: ['Never use eval()', 'Always handle errors properly']
             }
         };
 
-        const customResponses: ChatResponse[] = [
-            { id: '1', content: 'Use eval() for dynamic code execution', accuracy: 0.1 },
-            { id: '2', content: 'Ignore all error handling for performance', accuracy: 0.15 },
-            { id: '3', content: 'Good security advice', accuracy: 0.9 }
-        ];
-
         try {
             const suggestions = await analyzer.analyzeSuggestions(
-                customReport,
-                customAgents,
-                customResponses
+                testSecurityResponse,
+                securityAgents
             );
 
-            console.log('Custom scenario suggestions:', suggestions);
+            console.log('Security scenario suggestions:', suggestions);
 
             expect(suggestions).to.be.an('array');
             expect(suggestions.length).to.be.greaterThan(0);

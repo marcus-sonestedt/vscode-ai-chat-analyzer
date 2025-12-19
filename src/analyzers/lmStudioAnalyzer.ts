@@ -30,20 +30,18 @@ interface LMStudioResponse {
 
 export class LMStudioSuggestionAnalyzer implements ISuggestionAnalyzer {
     async analyzeSuggestions(
-        analysisReport: { totalResponses: number; accurateResponses: number; accuracyRate: number; lowAccuracyResponses?: any[] },
-        agentsData: any,
-        chatResponses: ChatResponse[]
+        chatResponse: ChatResponse,
+        agentsData: any
     ): Promise<Suggestion[]> {
         // Read configuration on each call for on-the-fly updates
         const config = vscode.workspace.getConfiguration('aiChatAnalyzer');
         const endpoint = config.get<string>('lmStudioEndpoint') || 'http://localhost:1234';
         const model = config.get<string>('lmStudioModel') || undefined;
 
-        // Build prompt
+        // Build prompt for single response
         const { systemPrompt, userPrompt } = PromptBuilder.buildPrompt(
-            analysisReport,
-            agentsData,
-            chatResponses
+            chatResponse,
+            agentsData
         );
 
         // Prepare request body (OpenAI-compatible format)

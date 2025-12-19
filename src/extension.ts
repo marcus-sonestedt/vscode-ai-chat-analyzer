@@ -1,5 +1,4 @@
 import * as vscode from 'vscode';
-import { ChatAnalyzer } from './chatAnalyzer';
 import { AgentsMdParser } from './agentsMdParser';
 import { AgentsMdUpdater } from './agentsMdUpdater';
 import { SuggestionProvider } from './suggestionProvider';
@@ -18,8 +17,10 @@ function createAnalyzer(): ISuggestionAnalyzer {
         return new LMStudioSuggestionAnalyzer();
     } else if (analyzerType === 'fake') {
         return new FakeSuggestionAnalyzer();
-    } else {
+    } else if (analyzerType === 'copilot') {
         return new CopilotSuggestionAnalyzer();
+    } else {
+        throw new Error(`Unknown analyzer type: ${analyzerType}`);
     }
 }
 
@@ -42,21 +43,20 @@ function buildTroubleshootMessage(baseMessage: string, error: any): string {
 // Create SuggestionProvider for a workspace folder
 function createSuggestionProvider(
     workspaceFolder: vscode.WorkspaceFolder,
-    chatAnalyzer: ChatAnalyzer,
     analyzer: ISuggestionAnalyzer
 ): SuggestionProvider {
     const agentsMdPath = vscode.Uri.joinPath(workspaceFolder.uri, 'AGENTS.md').fsPath;
     const agentsMdParser = new AgentsMdParser(agentsMdPath);
     const agentsMdUpdater = new AgentsMdUpdater(agentsMdPath);
-    return new SuggestionProvider(chatAnalyzer, agentsMdParser, agentsMdUpdater, analyzer);
+    return new SuggestionProvider(agentsMdParser, agentsMdUpdater, analyzer);
 }
 
-// Process suggestions: show UI, let user select, and apply selected suggestions
+// Process suggestions for a single chat response
 async function processSuggestions(
     suggestionProvider: SuggestionProvider,
-    chatResponses: ChatResponse[]
+    chatResponse: ChatResponse
 ): Promise<{ applied: number } | null> {
-    const suggestions = await suggestionProvider.generateSuggestions(chatResponses);
+    const suggestions = await suggestionProvider.generateSuggestions(chatResponse);
     
     if (suggestions.length === 0) {
         vscode.window.showInformationMessage('No suggestions generated from the analysis.');
@@ -90,8 +90,6 @@ export function activate(context: vscode.ExtensionContext) {
     console.log('VS Code AI Chat Analyzer extension is now active!');
     vscode.window.showInformationMessage('AI Chat Analyzer is now active and monitoring your chat feedback.');
     
-    const chatAnalyzer = new ChatAnalyzer();
-    
     // Initialize analyzer
     currentAnalyzer = createAnalyzer();
 
@@ -121,7 +119,7 @@ export function activate(context: vscode.ExtensionContext) {
         }
 
         try {
-            const suggestionProvider = createSuggestionProvider(workspaceFolder, chatAnalyzer, currentAnalyzer);
+            const suggestionProvider = createSuggestionProvider(workspaceFolder, currentAnalyzer);
 
             // Extract chat response content from metadata
             const chatContent = feedback.result.metadata?.response || 'Unknown response';
@@ -137,7 +135,7 @@ export function activate(context: vscode.ExtensionContext) {
                 accuracy: accuracy
             };
 
-            const result = await processSuggestions(suggestionProvider, [chatResponse]);
+            const result = await processSuggestions(suggestionProvider, chatResponse);
             
             if (result && result.applied > 0) {
                 const feedbackType = feedback.kind === vscode.ChatResultFeedbackKind.Helpful ? 'positive' : 'negative';
@@ -160,7 +158,7 @@ export function activate(context: vscode.ExtensionContext) {
         }
         
         try {
-            const suggestionProvider = createSuggestionProvider(workspaceFolder, chatAnalyzer, currentAnalyzer);
+            const suggestionProvider = createSuggestionProvider(workspaceFolder, currentAnalyzer);
             
             const chatResponsesInput = await vscode.window.showInputBox({ 
                 prompt: 'Enter AI chat response for manual analysis',
@@ -189,7 +187,7 @@ export function activate(context: vscode.ExtensionContext) {
                 accuracy: accuracyValue
             };
             
-            await processSuggestions(suggestionProvider, [chatResponse]);
+            await processSuggestions(suggestionProvider, chatResponse);
         } catch (error: any) {
             console.error('Error in manual analysis:', error);
             vscode.window.showErrorMessage(

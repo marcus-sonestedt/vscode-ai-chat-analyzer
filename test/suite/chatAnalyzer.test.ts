@@ -1,4 +1,5 @@
 import { ChatAnalyzer } from '../../src/chatAnalyzer';
+import { ChatResponse } from '../../src/types';
 import { expect } from 'chai';
 
 describe('ChatAnalyzer', () => {
@@ -8,43 +9,44 @@ describe('ChatAnalyzer', () => {
         chatAnalyzer = new ChatAnalyzer();
     });
 
-    it('should analyze responses and return a report', () => {
-        const responses = [
-            { text: 'What is AI?', accuracy: 0.9 },
-            { text: 'Explain quantum computing.', accuracy: 0.7 },
-            { text: 'What is the capital of France?', accuracy: 1.0 }
-        ];
+    describe('isHelpful', () => {
+        it('should return true for high accuracy responses (upvote)', () => {
+            const response: ChatResponse = { id: '1', content: 'Great answer', accuracy: 0.9 };
+            expect(chatAnalyzer.isHelpful(response)).to.be.true;
+        });
 
-        const report = chatAnalyzer.analyzeResponses(responses);
-        
-        expect(report).to.deep.equal({
-            totalResponses: 3,
-            accurateResponses: 2,
-            accuracyRate: 0.67
+        it('should return true for medium accuracy responses', () => {
+            const response: ChatResponse = { id: '1', content: 'OK answer', accuracy: 0.5 };
+            expect(chatAnalyzer.isHelpful(response)).to.be.true;
+        });
+
+        it('should return false for low accuracy responses (downvote)', () => {
+            const response: ChatResponse = { id: '1', content: 'Bad answer', accuracy: 0.3 };
+            expect(chatAnalyzer.isHelpful(response)).to.be.false;
         });
     });
 
-    it('should handle empty responses', () => {
-        const responses: any[] = [];
-        const report = chatAnalyzer.analyzeResponses(responses);
-        
-        expect(report).to.deep.equal({
-            totalResponses: 0,
-            accurateResponses: 0,
-            accuracyRate: 0
+    describe('isUnhelpful', () => {
+        it('should return false for high accuracy responses', () => {
+            const response: ChatResponse = { id: '1', content: 'Great answer', accuracy: 0.9 };
+            expect(chatAnalyzer.isUnhelpful(response)).to.be.false;
+        });
+
+        it('should return true for low accuracy responses', () => {
+            const response: ChatResponse = { id: '1', content: 'Bad answer', accuracy: 0.3 };
+            expect(chatAnalyzer.isUnhelpful(response)).to.be.true;
         });
     });
 
-    it('should correctly identify low accuracy responses', () => {
-        const responses = [
-            { text: 'What is AI?', accuracy: 0.9 },
-            { text: 'Explain quantum computing.', accuracy: 0.4 }
-        ];
+    describe('getFeedbackType', () => {
+        it('should return helpful for upvote accuracy (0.9)', () => {
+            const response: ChatResponse = { id: '1', content: 'Answer', accuracy: 0.9 };
+            expect(chatAnalyzer.getFeedbackType(response)).to.equal('helpful');
+        });
 
-        const report = chatAnalyzer.analyzeResponses(responses);
-        
-        expect(report.lowAccuracyResponses).to.deep.equal([
-            { text: 'Explain quantum computing.', accuracy: 0.4 }
-        ]);
+        it('should return unhelpful for downvote accuracy (0.3)', () => {
+            const response: ChatResponse = { id: '1', content: 'Answer', accuracy: 0.3 };
+            expect(chatAnalyzer.getFeedbackType(response)).to.equal('unhelpful');
+        });
     });
 });

@@ -1,15 +1,15 @@
-import { ChatResponse, ISuggestionAnalyzer, Suggestion } from '../types';
+import { ChatResponse, ISuggestionAnalyzer, Suggestion, getFeedbackType } from '../types';
 
 export class FakeSuggestionAnalyzer implements ISuggestionAnalyzer {
     async analyzeSuggestions(
-        analysisReport: { totalResponses: number; accurateResponses: number; accuracyRate: number; lowAccuracyResponses?: any[] },
-        agentsData: any,
-        chatResponses: ChatResponse[]
+        chatResponse: ChatResponse,
+        agentsData: any
     ): Promise<Suggestion[]> {
         // FAKE IMPLEMENTATION - Returns hardcoded suggestion for testing
+        const feedbackType = getFeedbackType(chatResponse.accuracy);
         console.log('[Fake] Using fake analyzer implementation');
-        console.log('[Fake] Analysis report:', analysisReport);
-        console.log('[Fake] Chat responses count:', chatResponses.length);
+        console.log('[Fake] Chat response:', chatResponse.content?.substring(0, 100));
+        console.log('[Fake] Feedback type:', feedbackType);
         
         // Return a simple hardcoded suggestion
         const suggestions: Suggestion[] = [

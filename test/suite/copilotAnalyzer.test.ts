@@ -6,7 +6,7 @@ import * as vscode from 'vscode';
 
 /**
  * Tests for CopilotSuggestionAnalyzer
- * These tests verify the AI can analyze chat responses and suggest additions to AGENTS.md
+ * These tests verify the AI can analyze a single chat response and suggest additions to AGENTS.md
  * based on user feedback (upvotes/downvotes) using GitHub Copilot models.
  */
 describe('CopilotSuggestionAnalyzer', () => {
@@ -44,13 +44,6 @@ describe('CopilotSuggestionAnalyzer', () => {
     });
 
     describe('analyzeSuggestions', () => {
-        const mockAnalysisReport = {
-            totalResponses: 10,
-            accurateResponses: 7,
-            accuracyRate: 0.7,
-            lowAccuracyResponses: []
-        };
-
         const mockAgentsData = {
             testAgent: {
                 name: 'Test Agent',
@@ -58,10 +51,19 @@ describe('CopilotSuggestionAnalyzer', () => {
             }
         };
 
-        const mockChatResponses: ChatResponse[] = [
-            { id: '1', content: 'User asked about testing', accuracy: 0.9 },
-            { id: '2', content: 'User asked about mocking', accuracy: 0.3 }
-        ];
+        // Single chat response (unhelpful - downvote)
+        const mockUnhelpfulResponse: ChatResponse = { 
+            id: '1', 
+            content: 'User asked about mocking but got incorrect advice', 
+            accuracy: 0.3 
+        };
+
+        // Single chat response (helpful - upvote)
+        const mockHelpfulResponse: ChatResponse = { 
+            id: '2', 
+            content: 'Great explanation of testing patterns', 
+            accuracy: 0.9 
+        };
 
         function createMockLanguageModel(responseText: string) {
             return {
@@ -73,7 +75,7 @@ describe('CopilotSuggestionAnalyzer', () => {
             };
         }
 
-        it('should generate suggestions using Copilot model', async () => {
+        it('should generate suggestions for unhelpful feedback', async () => {
             const mockModel = createMockLanguageModel(
                 'Add guidance about test mocking\nInclude examples of stub usage\nDocument sinon best practices'
             );
@@ -81,9 +83,8 @@ describe('CopilotSuggestionAnalyzer', () => {
             selectChatModelsStub.resolves([mockModel]);
 
             const suggestions = await analyzer.analyzeSuggestions(
-                mockAnalysisReport,
-                mockAgentsData,
-                mockChatResponses
+                mockUnhelpfulResponse,
+                mockAgentsData
             );
 
             expect(suggestions).to.be.an('array');
@@ -100,14 +101,30 @@ describe('CopilotSuggestionAnalyzer', () => {
             expect(callArgs.family).to.equal('gpt-4o-mini');
         });
 
+        it('should generate suggestions for helpful feedback', async () => {
+            const mockModel = createMockLanguageModel(
+                'Document the successful testing pattern\nReinforce clear explanation style'
+            );
+
+            selectChatModelsStub.resolves([mockModel]);
+
+            const suggestions = await analyzer.analyzeSuggestions(
+                mockHelpfulResponse,
+                mockAgentsData
+            );
+
+            expect(suggestions).to.be.an('array');
+            expect(suggestions).to.have.lengthOf(2);
+            expect(suggestions[0].text).to.equal('Document the successful testing pattern');
+        });
+
         it('should throw error when no Copilot models available', async () => {
             selectChatModelsStub.resolves([]);
 
             try {
                 await analyzer.analyzeSuggestions(
-                    mockAnalysisReport,
-                    mockAgentsData,
-                    mockChatResponses
+                    mockUnhelpfulResponse,
+                    mockAgentsData
                 );
                 expect.fail('Should have thrown an error');
             } catch (error: any) {
@@ -125,9 +142,8 @@ describe('CopilotSuggestionAnalyzer', () => {
             selectChatModelsStub.resolves([mockModel]);
 
             const suggestions = await analyzer.analyzeSuggestions(
-                mockAnalysisReport,
-                mockAgentsData,
-                mockChatResponses
+                mockUnhelpfulResponse,
+                mockAgentsData
             );
 
             // Should only contain the clean suggestion
@@ -144,9 +160,8 @@ describe('CopilotSuggestionAnalyzer', () => {
 
             try {
                 await analyzer.analyzeSuggestions(
-                    mockAnalysisReport,
-                    mockAgentsData,
-                    mockChatResponses
+                    mockUnhelpfulResponse,
+                    mockAgentsData
                 );
                 expect.fail('Should have thrown an error');
             } catch (error: any) {
@@ -165,43 +180,14 @@ describe('CopilotSuggestionAnalyzer', () => {
 
             try {
                 await analyzer.analyzeSuggestions(
-                    mockAnalysisReport,
-                    mockAgentsData,
-                    mockChatResponses
+                    mockUnhelpfulResponse,
+                    mockAgentsData
                 );
                 expect.fail('Should have thrown an error');
             } catch (error: any) {
                 expect(error.message).to.include('Copilot API error');
                 expect(error.message).to.include('Network timeout');
             }
-        });
-
-        it('should handle low accuracy responses when suggesting improvements', async () => {
-            const lowAccuracyReport = {
-                totalResponses: 5,
-                accurateResponses: 2,
-                accuracyRate: 0.4,
-                lowAccuracyResponses: [
-                    { text: 'Incorrect advice about testing', accuracy: 0.2 }
-                ]
-            };
-
-            const mockModel = createMockLanguageModel(
-                'Clarify testing guidelines\nAdd common pitfalls section'
-            );
-
-            selectChatModelsStub.resolves([mockModel]);
-
-            const suggestions = await analyzer.analyzeSuggestions(
-                lowAccuracyReport,
-                mockAgentsData,
-                mockChatResponses
-            );
-
-            expect(suggestions).to.be.an('array');
-            expect(suggestions).to.have.lengthOf(2);
-            expect(suggestions[0].text).to.equal('Clarify testing guidelines');
-            expect(suggestions[1].text).to.equal('Add common pitfalls section');
         });
 
         it('should use correct model family from configuration', async () => {
@@ -217,9 +203,8 @@ describe('CopilotSuggestionAnalyzer', () => {
             selectChatModelsStub.resolves([mockModel]);
 
             await analyzer.analyzeSuggestions(
-                mockAnalysisReport,
-                mockAgentsData,
-                mockChatResponses
+                mockUnhelpfulResponse,
+                mockAgentsData
             );
 
             // Second call has the vendor/family filter (first call gets all models)
@@ -237,9 +222,8 @@ describe('CopilotSuggestionAnalyzer', () => {
             selectChatModelsStub.resolves([mockModel]);
 
             await analyzer.analyzeSuggestions(
-                mockAnalysisReport,
-                mockAgentsData,
-                mockChatResponses
+                mockUnhelpfulResponse,
+                mockAgentsData
             );
 
             // Second call has the vendor/family filter (first call gets all models)
@@ -252,9 +236,8 @@ describe('CopilotSuggestionAnalyzer', () => {
             selectChatModelsStub.resolves([mockModel]);
 
             await analyzer.analyzeSuggestions(
-                mockAnalysisReport,
-                mockAgentsData,
-                mockChatResponses
+                mockUnhelpfulResponse,
+                mockAgentsData
             );
 
             expect(mockModel.sendRequest.calledOnce).to.be.true;
@@ -280,9 +263,8 @@ describe('CopilotSuggestionAnalyzer', () => {
             selectChatModelsStub.resolves([mockModel]);
 
             const suggestions = await analyzer.analyzeSuggestions(
-                mockAnalysisReport,
-                mockAgentsData,
-                mockChatResponses
+                mockUnhelpfulResponse,
+                mockAgentsData
             );
 
             expect(suggestions).to.have.lengthOf(2);
@@ -298,9 +280,8 @@ describe('CopilotSuggestionAnalyzer', () => {
             selectChatModelsStub.resolves([mockModel]);
 
             const suggestions = await analyzer.analyzeSuggestions(
-                mockAnalysisReport,
-                mockAgentsData,
-                mockChatResponses
+                mockUnhelpfulResponse,
+                mockAgentsData
             );
 
             expect(suggestions).to.have.lengthOf(3);

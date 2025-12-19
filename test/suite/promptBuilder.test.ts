@@ -3,12 +3,11 @@ import { ChatResponse } from '../../src/types';
 import { expect } from 'chai';
 
 describe('PromptBuilder', () => {
-    it('should build prompts with system and user components', () => {
-        const analysisReport = {
-            totalResponses: 2,
-            accurateResponses: 1,
-            accuracyRate: 0.5,
-            lowAccuracyResponses: [{ text: 'Bad response', accuracy: 0.3 }]
+    it('should build prompts for unhelpful feedback (downvote)', () => {
+        const chatResponse: ChatResponse = { 
+            id: '1', 
+            content: 'Bad response about error handling', 
+            accuracy: 0.3 
         };
 
         const agentsData = {
@@ -18,27 +17,46 @@ describe('PromptBuilder', () => {
             }
         };
 
-        const chatResponses: ChatResponse[] = [
-            { id: '1', content: 'Bad response', accuracy: 0.3 }
-        ];
-
         const { systemPrompt, userPrompt } = PromptBuilder.buildPrompt(
-            analysisReport,
-            agentsData,
-            chatResponses
+            chatResponse,
+            agentsData
         );
 
-        // Check that system prompt contains few-shot examples
-        expect(systemPrompt).to.include('Example 1:');
-        expect(systemPrompt).to.include('Example 2:');
-        expect(systemPrompt).to.include('Example 3:');
+        // Check that system prompt contains examples and NEGATIVE feedback context
+        expect(systemPrompt).to.include('Example 1');
+        expect(systemPrompt).to.include('Example 2');
         expect(systemPrompt).to.include('AGENTS.md');
+        expect(systemPrompt).to.include('NEGATIVE');
 
-        // Check that user prompt contains analysis data
-        expect(userPrompt).to.include('Total responses analyzed: 2');
-        expect(userPrompt).to.include('Accurate responses');
-        expect(userPrompt).to.include('Overall accuracy rate: 50.0%');
+        // Check that user prompt contains feedback info
+        expect(userPrompt).to.include('UNHELPFUL');
+        expect(userPrompt).to.include('0.3');
         expect(userPrompt).to.include('Error Handling Agent');
+        expect(userPrompt).to.include('Bad response about error handling');
+    });
+
+    it('should build prompts for helpful feedback (upvote)', () => {
+        const chatResponse: ChatResponse = { 
+            id: '1', 
+            content: 'Great explanation of async patterns', 
+            accuracy: 0.9 
+        };
+
+        const agentsData = {};
+
+        const { systemPrompt, userPrompt } = PromptBuilder.buildPrompt(
+            chatResponse,
+            agentsData
+        );
+
+        // Check that system prompt contains POSITIVE feedback context
+        expect(systemPrompt).to.include('POSITIVE');
+        expect(systemPrompt).to.include('reinforce');
+
+        // Check that user prompt reflects helpful feedback
+        expect(userPrompt).to.include('HELPFUL');
+        expect(userPrompt).to.include('0.9');
+        expect(userPrompt).to.include('successful');
     });
 
     it('should estimate token count correctly', () => {
@@ -55,52 +73,51 @@ describe('PromptBuilder', () => {
         for (let i = 0; i < 100; i++) {
             agentsData[`Agent${i}`] = {
                 name: `Test Agent ${i}`,
-                responses: ['x'.repeat(200)] // Each agent has 200 chars (truncated text)
+                responses: ['x'.repeat(200)] // Each agent has 200 chars
             };
         }
         
-        const lowAccuracyResponses = [];
-        for (let i = 0; i < 100; i++) {
-            lowAccuracyResponses.push({ text: 'x'.repeat(150), accuracy: 0.1 });
-        }
-        
-        const analysisReport = {
-            totalResponses: 100,
-            accurateResponses: 0,
-            accuracyRate: 0,
-            lowAccuracyResponses
+        const chatResponse: ChatResponse = {
+            id: '1',
+            content: 'x'.repeat(5000),  // Very long content
+            accuracy: 0.3
         };
 
-        const chatResponses: ChatResponse[] = lowAccuracyResponses.map((r, i) => ({
-            id: `${i}`,
-            content: r.text,
-            accuracy: r.accuracy
-        }));
-
         expect(() => {
-            PromptBuilder.buildPrompt(analysisReport, agentsData, chatResponses);
+            PromptBuilder.buildPrompt(chatResponse, agentsData);
         }).to.throw('Prompt exceeds token limit');
     });
 
-    it('should handle empty low-accuracy responses', () => {
-        const analysisReport = {
-            totalResponses: 1,
-            accurateResponses: 1,
-            accuracyRate: 1.0,
-            lowAccuracyResponses: []
+    it('should handle empty agents data', () => {
+        const chatResponse: ChatResponse = { 
+            id: '1', 
+            content: 'Some response', 
+            accuracy: 0.9 
         };
 
         const agentsData = {};
-        const chatResponses: ChatResponse[] = [];
 
         const { systemPrompt, userPrompt } = PromptBuilder.buildPrompt(
-            analysisReport,
-            agentsData,
-            chatResponses
+            chatResponse,
+            agentsData
         );
 
         expect(systemPrompt).to.be.a('string');
-        expect(userPrompt).to.include('Low-accuracy responses (<0.5): 0');
-        expect(userPrompt).to.include('None');
+        expect(userPrompt).to.include('No existing agent sections found');
+    });
+
+    it('should truncate long response content', () => {
+        const longContent = 'x'.repeat(1000);
+        const chatResponse: ChatResponse = { 
+            id: '1', 
+            content: longContent, 
+            accuracy: 0.3 
+        };
+
+        const { userPrompt } = PromptBuilder.buildPrompt(chatResponse, {});
+
+        // Content should be truncated to 500 chars + "..."
+        expect(userPrompt).to.include('...');
+        expect(userPrompt.length).to.be.lessThan(longContent.length + 500);
     });
 });

@@ -5,75 +5,110 @@ This file provides guidance and context to AI coding agents working on the **vsc
 
 ## Project Purpose
 The VS Code AI Chat Analyzer is a Visual Studio Code extension designed to:
-- Analyze AI chat responses for accuracy after completion
+
+- Analyze an AI chat for a single accuracy after completion
 - Parse and understand AGENTS.md files in workspace folders
-- Generate suggestions for improving AGENTS.md content
-- Update AGENTS.md files based on analysis results
+- Generate suggestions for improving AGENTS.md content based on the chat and the accuacy
+- Update AGENTS.md files based on analysis results (reinforce accurate behavior, mitigate inaccurate chats)
 - Help maintain high-quality AI agent documentation
 
 ## Architecture
 
+### Current Flow (Single Response with Binary Feedback)
+The extension processes **one chat response at a time** based on user feedback:
+
+1. User interacts with a chat participant and gives feedback (upvote/downvote)
+2. Feedback is converted to accuracy: Upvote → 0.9, Downvote → 0.3
+3. Single `ChatResponse` is created and passed through the analysis pipeline
+4. AI analyzer generates suggestions based on the single response and AGENTS.md context
+5. User selects which suggestions to apply via QuickPick UI
+6. Selected suggestions are appended to AGENTS.md
+
 ### Core Components
 
-#### 1. ChatAnalyzer (`src/chatAnalyzer.ts`)
-**Purpose**: Analyzes chat responses and calculates accuracy metrics
+#### 1. Extension Entry Point (`src/extension.ts`)
+**Purpose**: Registers VS Code commands, chat participant, and feedback handlers
 
-**Key Functionality**:
-- Accepts an array of responses with accuracy scores (0-1 scale)
-- Calculates total responses, accurate responses (≥0.8), and accuracy rate
-- Identifies low-accuracy responses (<0.5) for special attention
-- Returns comprehensive analysis report
+**Chat Participant**: `vscode-ai-chat-analyzer.feedback`
+- Creates a chat participant to capture chat interactions
+- Registers `onDidReceiveFeedback` handler for upvote/downvote events
+- Converts binary feedback to accuracy scores (Helpful = 0.9, Unhelpful = 0.3)
+- Creates a single `ChatResponse` from feedback metadata
+- Delegates to `SuggestionProvider` for analysis
 
-**Usage Patterns**:
+**Factory Functions**:
+- `createAnalyzer()`: Returns `ISuggestionAnalyzer` based on `aiChatAnalyzer.analyzer` config
+- `createSuggestionProvider()`: Sets up provider with parser, updater, and analyzer
+
+**Manual Command**: `vscode-ai-chat-analyzer.analyzeChat`
+- Alternative manual input method for testing
+- Prompts user for chat response text via input box
+- Allows selection of accuracy level
+- Useful for testing without actual chat interaction
+
+#### 2. Analyzers (`src/analyzers/`)
+**Purpose**: Generate AGENTS.md suggestions using different LLM backends
+
+**Interface**: `ISuggestionAnalyzer`
+```typescript
+interface ISuggestionAnalyzer {
+    analyzeSuggestions(
+        analysisReport: { totalResponses: number; accurateResponses: number; accuracyRate: number; lowAccuracyResponses?: any[] },
+        agentsData: any,
+        chatResponses: ChatResponse[]
+    ): Promise<Suggestion[]>;
+}
+```
+
+**Implementations**:
+- `CopilotSuggestionAnalyzer`: Uses VS Code Language Model API with GitHub Copilot
+- `LMStudioSuggestionAnalyzer`: Uses local LM Studio server via HTTP
+- `FakeSuggestionAnalyzer`: Returns mock suggestions for testing
+
+**PromptBuilder** (`promptBuilder.ts`):
+- Builds system and user prompts for LLM-based suggestion generation
+- Includes few-shot examples for better suggestion quality
+- Enforces token limits (~4096)
+
+#### 3. ChatAnalyzer (`src/chatAnalyzer.ts`)
+**Purpose**: Calculates accuracy metrics from responses
+
+**Note**: Currently processes single responses wrapped in an array. The aggregate metrics (totalResponses, accurateResponses, accuracyRate) have limited value with single responses but provide structure for potential future batch processing.
+
+**Usage** (current single-response pattern):
 ```typescript
 const analyzer = new ChatAnalyzer();
 const report = analyzer.analyzeResponses([
-    { text: "response content", accuracy: 0.9 }
+    { text: chatContent, accuracy: 0.9 }  // Single response
 ]);
+// Returns: { totalResponses: 1, accurateResponses: 1, accuracyRate: 1, lowAccuracyResponses: [] }
 ```
 
-#### 2. AgentsMdParser (`src/agentsMdParser.ts`)
+#### 4. SuggestionProvider (`src/suggestionProvider.ts`)
+**Purpose**: Coordinates analysis and suggestion generation
+
+**Key Methods**:
+- `generateSuggestions(chatResponses)`: Runs ChatAnalyzer, parses AGENTS.md, calls analyzer
+- `updateAgentsMd(suggestions)`: Applies selected suggestions via AgentsMdUpdater
+
+#### 5. SuggestionUI (`src/suggestionUi.ts`)
+**Purpose**: User interface for selecting suggestions to apply
+
+**Key Functions**:
+- `showSuggestionSelection(suggestions)`: Multi-select QuickPick with Select All/Deselect All
+- `showUpdateSuccess(count)`: Confirmation message after applying suggestions
+
+#### 6. AgentsMdParser (`src/agentsMdParser.ts`)
 **Purpose**: Parses AGENTS.md files to extract agent information
 
 **Key Functionality**:
 - Reads AGENTS.md file from filesystem
 - Parses markdown structure (headers as agent names)
 - Extracts agent responses/guidance from content
-- Provides structured access to agents data
+- Provides structured access via `getAgentsData()`
 
-**Data Structure**:
-```typescript
-interface Agent {
-    name: string;
-    responses: string[];
-}
-```
-
-#### 3. AgentsMdUpdater (`src/agentsMdUpdater.ts`)
-**Purpose**: Updates AGENTS.md files with new suggestions
-
-**Note**: This component is referenced but implementation details should be verified in the source file.
-
-#### 4. SuggestionProvider (`src/suggestionProvider.ts`)
-**Purpose**: Generates improvement suggestions based on analysis
-
-**Note**: This component coordinates between ChatAnalyzer, AgentsMdParser, and AgentsMdUpdater to provide actionable suggestions.
-
-#### 5. Extension Entry Point (`src/extension.ts`)
-**Purpose**: Registers VS Code commands and initializes the extension
-
-**Chat Feedback Integration**:
-- Automatically captures chat responses using `vscode.chat.registerChatResultProvider`
-- Listens to upvote/downvote feedback via `vscode.chat.registerChatFeedbackHandler`
-- Converts feedback to accuracy scores (Upvote = 0.9, Downvote = 0.3)
-- Triggers automatic analysis on feedback events
-- Updates AGENTS.md based on user feedback
-
-**Manual Command**: `vscode-ai-chat-analyzer.analyzeChat`
-- Alternative manual input method for testing
-- Prompts user for chat response text
-- Allows selection of accuracy level
-- Useful for testing without chat interaction
+#### 7. AgentsMdUpdater (`src/agentsMdUpdater.ts`)
+**Purpose**: Updates AGENTS.md files by appending new suggestions
 
 ## Type Definitions
 
@@ -82,21 +117,39 @@ interface Agent {
 interface ChatResponse {
     id: string;
     content: string;
-    accuracy: number; // 0-1 scale
+    accuracy: number; // 0-1 scale (0.9 for upvote, 0.3 for downvote)
 }
 ```
 
-### AgentInfo
+### Suggestion
+```typescript
+interface Suggestion {
+    id: string;
+    text: string;           // The actual suggestion content
+    description?: string;   // Short description for UI
+    reasoning?: string;     // Detailed reasoning shown in QuickPick detail
+}
+```
+
+### ISuggestionAnalyzer
+```typescript
+interface ISuggestionAnalyzer {
+    analyzeSuggestions(
+        analysisReport: { totalResponses: number; accurateResponses: number; accuracyRate: number; lowAccuracyResponses?: any[] },
+        agentsData: any,
+        chatResponses: ChatResponse[]
+    ): Promise<Suggestion[]>;
+}
+```
+
+### Legacy Types (still in codebase but underutilized)
 ```typescript
 interface AgentInfo {
     name: string;
     expectedResponses: string[];
     lastUpdated: Date;
 }
-```
 
-### AnalysisReport
-```typescript
 interface AnalysisReport {
     agent: AgentInfo;
     responses: ChatResponse[];
@@ -203,21 +256,39 @@ vsce package
 ```
 vscode-ai-chat-analyzer/
 ├── src/
-│   ├── extension.ts           # Main entry point
-│   ├── chatAnalyzer.ts        # Response analysis logic
+│   ├── extension.ts           # Main entry point, chat participant, commands
+│   ├── chatAnalyzer.ts        # Response analysis and accuracy metrics
 │   ├── agentsMdParser.ts      # AGENTS.md file parser
 │   ├── agentsMdUpdater.ts     # AGENTS.md file updater
-│   ├── suggestionProvider.ts  # Suggestion generation
+│   ├── suggestionProvider.ts  # Coordinates analysis pipeline
+│   ├── suggestionUi.ts        # QuickPick UI for suggestion selection
+│   ├── analyzers/
+│   │   ├── copilotAnalyzer.ts       # GitHub Copilot LLM analyzer
+│   │   ├── lmStudioAnalyzer.ts      # LM Studio local LLM analyzer
+│   │   ├── FakeSuggestionAnalyzer.ts # Mock analyzer for testing
+│   │   └── promptBuilder.ts         # Prompt construction for LLMs
 │   └── types/
 │       └── index.ts           # TypeScript type definitions
 ├── test/
 │   ├── runTest.ts            # Test runner setup
-│   └── suite/
-│       ├── index.ts          # Test suite configuration
-│       ├── chatAnalyzer.test.ts    # ChatAnalyzer tests
-│       └── extension.test.ts       # Extension tests
+│   ├── suite/
+│   │   ├── index.ts          # Unit test suite configuration
+│   │   ├── chatAnalyzer.test.ts    # ChatAnalyzer tests
+│   │   ├── copilotAnalyzer.test.ts # Copilot analyzer tests
+│   │   ├── lmStudioAnalyzer.test.ts # LM Studio analyzer tests
+│   │   ├── promptBuilder.test.ts   # PromptBuilder tests
+│   │   └── extension.test.ts       # Extension tests
+│   └── integration/
+│       ├── index.ts                    # Integration test configuration
+│       ├── runIntegrationTest.ts       # Integration test runner
+│       ├── analyzer.integration.test.ts # General analyzer tests
+│       ├── copilot.integration.test.ts  # Copilot integration tests
+│       ├── lmstudio.integration.test.ts # LM Studio integration tests
+│       └── fake.integration.test.ts     # Fake analyzer integration tests
 ├── package.json              # Extension manifest
 ├── tsconfig.json            # TypeScript configuration
+├── AGENTS.md                # This file - AI agent guidance
+├── LOCAL_DEV.md             # Local development instructions
 └── README.md                # User documentation
 ```
 
@@ -225,18 +296,20 @@ vscode-ai-chat-analyzer/
 
 When working on this extension, consider these questions:
 
-1. **What accuracy threshold should trigger AGENTS.md updates?**
-   - Current: Low accuracy is <0.5
-   - Should this be configurable?
+1. **Should aggregate metrics be removed from single-response flow?**
+   - Current: ChatAnalyzer calculates totalResponses, accuracyRate for arrays of 1
+   - Consider simplifying for single-response focus
 
-2. **How should the extension integrate with VS Code's native chat?**
-   - Currently uses input box - should integrate with chat participant API?
+2. **How should different feedback types influence suggestions?**
+   - Upvote (0.9): Reinforce the behavior that worked
+   - Downvote (0.3): Identify and correct problematic patterns
 
-3. **What metadata should AGENTS.md track?**
+3. **Should the extension support batch analysis?**
+   - Historical accumulation of feedback over time
+   - Periodic analysis of patterns across sessions
+
+4. **What metadata should AGENTS.md track?**
    - Timestamps, version history, accuracy trends?
-
-4. **Should the extension support multiple AI models/providers?**
-   - Different models may need different guidance
 
 5. **How to handle conflicts when updating AGENTS.md?**
    - Manual review, auto-merge, or version control integration?

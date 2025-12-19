@@ -1,7 +1,16 @@
 export interface ChatResponse {
     id: string;
     content: string;
-    accuracy: number; // A value between 0 and 1 representing the accuracy of the response
+    accuracy: number; // 0.9 for helpful (upvote), 0.3 for unhelpful (downvote)
+}
+
+/**
+ * Feedback type derived from accuracy for clearer semantics
+ */
+export type FeedbackType = 'helpful' | 'unhelpful';
+
+export function getFeedbackType(accuracy: number): FeedbackType {
+    return accuracy >= 0.5 ? 'helpful' : 'unhelpful';
 }
 
 export interface AgentInfo {
@@ -25,8 +34,7 @@ export interface Suggestion {
 
 export interface ISuggestionAnalyzer {
     analyzeSuggestions(
-        analysisReport: { totalResponses: number; accurateResponses: number; accuracyRate: number; lowAccuracyResponses?: any[] },
-        agentsData: any,
-        chatResponses: ChatResponse[]
+        chatResponse: ChatResponse,
+        agentsData: any
     ): Promise<Suggestion[]>;
 }

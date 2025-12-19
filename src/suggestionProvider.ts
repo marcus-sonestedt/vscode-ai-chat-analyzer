@@ -1,33 +1,30 @@
-import { ChatAnalyzer } from './chatAnalyzer';
 import { AgentsMdParser } from './agentsMdParser';
 import { AgentsMdUpdater } from './agentsMdUpdater';
 import { ChatResponse, ISuggestionAnalyzer, Suggestion } from './types';
 
 export class SuggestionProvider {
-    private chatAnalyzer: ChatAnalyzer;
     private agentsMdParser: AgentsMdParser;
     private agentsMdUpdater: AgentsMdUpdater;
     private analyzer: ISuggestionAnalyzer;
 
     constructor(
-        chatAnalyzer: ChatAnalyzer,
         agentsMdParser: AgentsMdParser,
         agentsMdUpdater: AgentsMdUpdater,
         analyzer: ISuggestionAnalyzer
     ) {
-        this.chatAnalyzer = chatAnalyzer;
         this.agentsMdParser = agentsMdParser;
         this.agentsMdUpdater = agentsMdUpdater;
         this.analyzer = analyzer;
     }
 
-    public async generateSuggestions(chatResponses: ChatResponse[]): Promise<Suggestion[]> {
-        const responses = chatResponses.map(r => ({ text: r.content || '', accuracy: r.accuracy || 0 }));
-        const analysisReport = this.chatAnalyzer.analyzeResponses(responses);
+    /**
+     * Generate suggestions for a single chat response
+     */
+    public async generateSuggestions(chatResponse: ChatResponse): Promise<Suggestion[]> {
         const agentsData = this.agentsMdParser.getAgentsData();
 
         // Use the injected analyzer to generate intelligent suggestions
-        return await this.analyzer.analyzeSuggestions(analysisReport, agentsData, chatResponses);
+        return await this.analyzer.analyzeSuggestions(chatResponse, agentsData);
     }
 
     public async updateAgentsMd(suggestions: Suggestion[]): Promise<void> {

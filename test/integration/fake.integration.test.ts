@@ -12,18 +12,6 @@ import { expect } from 'chai';
 describe('FakeSuggestionAnalyzer Integration', () => {
     let analyzer: FakeSuggestionAnalyzer;
 
-    const testAnalysisReport = {
-        totalResponses: 2,
-        accurateResponses: 1,
-        accuracyRate: 0.5,
-        lowAccuracyResponses: [
-            { 
-                text: 'The code should use var instead of let for better compatibility',
-                accuracy: 0.2 
-            }
-        ]
-    };
-
     const testAgentsData = {
         'BestPractices': {
             name: 'Best Practices Agent',
@@ -31,10 +19,19 @@ describe('FakeSuggestionAnalyzer Integration', () => {
         }
     };
 
-    const testChatResponses: ChatResponse[] = [
-        { id: '1', content: 'Good advice about modern JS', accuracy: 0.9 },
-        { id: '2', content: 'The code should use var instead of let for better compatibility', accuracy: 0.2 }
-    ];
+    // Single unhelpful response (downvote)
+    const testUnhelpfulResponse: ChatResponse = { 
+        id: '1', 
+        content: 'The code should use var instead of let for better compatibility', 
+        accuracy: 0.3 
+    };
+
+    // Single helpful response (upvote)
+    const testHelpfulResponse: ChatResponse = { 
+        id: '2', 
+        content: 'Good advice about modern JS', 
+        accuracy: 0.9 
+    };
 
     before(function() {
         console.log('Testing FakeSuggestionAnalyzer for machinery validation');
@@ -45,9 +42,8 @@ describe('FakeSuggestionAnalyzer Integration', () => {
         this.timeout(5000); // Should be very fast
 
         const suggestions = await analyzer.analyzeSuggestions(
-            testAnalysisReport,
-            testAgentsData,
-            testChatResponses
+            testUnhelpfulResponse,
+            testAgentsData
         );
 
         console.log('Fake analyzer suggestions:', suggestions);
@@ -60,13 +56,6 @@ describe('FakeSuggestionAnalyzer Integration', () => {
     it('should work consistently with different inputs', async function() {
         this.timeout(5000);
 
-        const customReport = {
-            totalResponses: 5,
-            accurateResponses: 3,
-            accuracyRate: 0.6,
-            lowAccuracyResponses: []
-        };
-
         const customAgents = {
             'TestAgent': {
                 name: 'Test Agent',
@@ -74,14 +63,15 @@ describe('FakeSuggestionAnalyzer Integration', () => {
             }
         };
 
-        const customResponses: ChatResponse[] = [
-            { id: '1', content: 'Test content', accuracy: 0.8 }
-        ];
+        const customResponse: ChatResponse = { 
+            id: '1', 
+            content: 'Test content', 
+            accuracy: 0.8 
+        };
 
         const suggestions = await analyzer.analyzeSuggestions(
-            customReport,
-            customAgents,
-            customResponses
+            customResponse,
+            customAgents
         );
 
         // Should still return the same hardcoded response
@@ -98,9 +88,8 @@ describe('FakeSuggestionAnalyzer Integration', () => {
         // without requiring external services
 
         const suggestions = await analyzer.analyzeSuggestions(
-            testAnalysisReport,
-            testAgentsData,
-            testChatResponses
+            testHelpfulResponse,
+            testAgentsData
         );
 
         expect(suggestions).to.be.an('array');
