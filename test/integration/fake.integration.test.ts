@@ -12,12 +12,10 @@ import { expect } from 'chai';
 describe('FakeSuggestionAnalyzer Integration', () => {
     let analyzer: FakeSuggestionAnalyzer;
 
-    const testAgentsData = {
-        'BestPractices': {
-            name: 'Best Practices Agent',
-            responses: ['Always use const and let instead of var', 'Follow modern JavaScript standards']
-        }
-    };
+    const testAgentsData = `# Best Practices Agent
+
+Always use const and let instead of var
+Follow modern JavaScript standards`;
 
     // Single unhelpful response (downvote)
     const testUnhelpfulResponse: ChatResponse = { 

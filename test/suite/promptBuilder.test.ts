@@ -10,12 +10,7 @@ describe('PromptBuilder', () => {
             accuracy: 0.3 
         };
 
-        const agentsData = {
-            'ErrorAgent': {
-                name: 'Error Handling Agent',
-                responses: ['Handle errors with try-catch']
-            }
-        };
+        const agentsData = `# Error Handling Agent\n\nHandle errors with try-catch blocks and provide meaningful error messages.`;
 
         const { systemPrompt, userPrompt } = PromptBuilder.buildPrompt(
             chatResponse,
@@ -31,7 +26,7 @@ describe('PromptBuilder', () => {
         // Check that user prompt contains feedback info
         expect(userPrompt).to.include('UNHELPFUL');
         expect(userPrompt).to.include('0.3');
-        expect(userPrompt).to.include('Error Handling Agent');
+        expect(userPrompt).to.include('Handle errors with try-catch');
         expect(userPrompt).to.include('Bad response about error handling');
     });
 
@@ -42,7 +37,7 @@ describe('PromptBuilder', () => {
             accuracy: 0.9 
         };
 
-        const agentsData = {};
+        const agentsData = '';
 
         const { systemPrompt, userPrompt } = PromptBuilder.buildPrompt(
             chatResponse,
@@ -68,14 +63,8 @@ describe('PromptBuilder', () => {
     });
 
     it('should throw error when prompt exceeds token limit', () => {
-        // Create many agents with responses to exceed the limit
-        const agentsData: any = {};
-        for (let i = 0; i < 100; i++) {
-            agentsData[`Agent${i}`] = {
-                name: `Test Agent ${i}`,
-                responses: ['x'.repeat(200)] // Each agent has 200 chars
-            };
-        }
+        // Create very long agents content to exceed the limit
+        const agentsData = 'x'.repeat(10000);
         
         const chatResponse: ChatResponse = {
             id: '1',
@@ -95,7 +84,7 @@ describe('PromptBuilder', () => {
             accuracy: 0.9 
         };
 
-        const agentsData = {};
+        const agentsData = '';
 
         const { systemPrompt, userPrompt } = PromptBuilder.buildPrompt(
             chatResponse,
@@ -103,7 +92,7 @@ describe('PromptBuilder', () => {
         );
 
         expect(systemPrompt).to.be.a('string');
-        expect(userPrompt).to.include('No existing agent sections found');
+        expect(userPrompt).to.include('No existing AGENTS.md found');
     });
 
     it('should truncate long response content', () => {
@@ -114,7 +103,7 @@ describe('PromptBuilder', () => {
             accuracy: 0.3 
         };
 
-        const { userPrompt } = PromptBuilder.buildPrompt(chatResponse, {});
+        const { userPrompt } = PromptBuilder.buildPrompt(chatResponse, '');
 
         // Content should be truncated to 500 chars + "..."
         expect(userPrompt).to.include('...');

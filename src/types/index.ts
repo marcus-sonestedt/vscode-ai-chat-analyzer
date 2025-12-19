@@ -35,6 +35,6 @@ export interface Suggestion {
 export interface ISuggestionAnalyzer {
     analyzeSuggestions(
         chatResponse: ChatResponse,
-        agentsData: any
+        agentsData: string
     ): Promise<Suggestion[]>;
 }

@@ -16,14 +16,14 @@
     "commands": [
       {
         "command": "vscode-ai-chat-analyzer.analyzeChat",
-        "title": "AI Chat Analyzer: Ask for chat history and analyze"
+        "title": "AI Chat Analyzer: Export and analyze chat"
       }
     ],
     "chatParticipants": [
       {
         "id": "vscode-ai-chat-analyzer.feedback",
         "name": "agentsfeedback",
-        "description": "Tell me what to learn from this conversation - e.g. 'always create tests' or 'stop hallucinating JS in Go code'. I'll update AGENTS.md with your feedback.",
+        "description": "Tell me what to learn from this conversation - e.g. 'always create tests' or 'stop hallucinating JS in Go code'. I'll export the chat, analyze it, and update AGENTS.md with your feedback.",
         "isSticky": true,
         "commands": [
           {

@@ -44,12 +44,10 @@ describe('LMStudioSuggestionAnalyzer', () => {
     });
 
     describe('analyzeSuggestions', () => {
-        const mockAgentsData = {
-            testAgent: {
-                name: 'Test Agent',
-                responses: ['Response 1', 'Response 2']
-            }
-        };
+        const mockAgentsData = `# Test Agent
+
+Response 1
+Response 2`;
 
         // Single chat response (unhelpful - downvote)
         const mockUnhelpfulResponse: ChatResponse = { 

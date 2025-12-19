@@ -15,12 +15,10 @@ import * as vscode from 'vscode';
  */
 
 describe('Analyzer Integration Tests', () => {
-    const testAgentsData = {
-        'BestPractices': {
-            name: 'Best Practices Agent',
-            responses: ['Always use const and let instead of var', 'Follow modern JavaScript standards']
-        }
-    };
+    const testAgentsData = `# Best Practices Agent
+
+Always use const and let instead of var
+Follow modern JavaScript standards`;
 
     // Single unhelpful response (downvote) - tests improvement suggestions
     const testUnhelpfulResponse: ChatResponse = { 
