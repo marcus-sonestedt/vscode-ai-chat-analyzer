@@ -1,0 +1,11 @@
+# This file specifies files and directories to exclude when packaging the extension for distribution.
+node_modules
+dist
+out
+*.test.ts
+*.spec.ts
+*.map
+.vscode
+.DS_Store
+*.log
+*.tsbuildinfo
