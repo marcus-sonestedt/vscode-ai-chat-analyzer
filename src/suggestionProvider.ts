@@ -1,30 +1,33 @@
 import { ChatAnalyzer } from './chatAnalyzer';
 import { AgentsMdParser } from './agentsMdParser';
 import { AgentsMdUpdater } from './agentsMdUpdater';
-import { ChatResponse } from './types';
+import { ChatResponse, ISuggestionAnalyzer } from './types';
 
 export class SuggestionProvider {
     private chatAnalyzer: ChatAnalyzer;
     private agentsMdParser: AgentsMdParser;
     private agentsMdUpdater: AgentsMdUpdater;
+    private analyzer: ISuggestionAnalyzer;
 
-    constructor(chatAnalyzer: ChatAnalyzer, agentsMdParser: AgentsMdParser, agentsMdUpdater: AgentsMdUpdater) {
+    constructor(
+        chatAnalyzer: ChatAnalyzer,
+        agentsMdParser: AgentsMdParser,
+        agentsMdUpdater: AgentsMdUpdater,
+        analyzer: ISuggestionAnalyzer
+    ) {
         this.chatAnalyzer = chatAnalyzer;
         this.agentsMdParser = agentsMdParser;
         this.agentsMdUpdater = agentsMdUpdater;
+        this.analyzer = analyzer;
     }
 
     public async generateSuggestions(chatResponses: ChatResponse[]): Promise<string[]> {
-        const analysisReport = this.chatAnalyzer.analyzeResponses();
+        const responses = chatResponses.map(r => ({ text: r.content || '', accuracy: r.accuracy || 0 }));
+        const analysisReport = this.chatAnalyzer.analyzeResponses(responses);
         const agentsData = this.agentsMdParser.getAgentsData();
-        const suggestions: string[] = [];
 
-        // Convert analysisReport to suggestions
-        // Note: This is a placeholder implementation that would need proper analysis logic
-        suggestions.push(`Analysis accuracy: ${analysisReport.accuracy.toFixed(2)}%`);
-        suggestions.push(`Report: ${analysisReport.report}`);
-
-        return suggestions;
+        // Use the injected analyzer to generate intelligent suggestions
+        return await this.analyzer.analyzeSuggestions(analysisReport, agentsData, chatResponses);
     }
 
     public async updateAgentsMd(suggestions: string[]): Promise<void> {

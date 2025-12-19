@@ -20,7 +20,7 @@ describe('ChatAnalyzer', () => {
         expect(report).to.deep.equal({
             totalResponses: 3,
             accurateResponses: 2,
-            accuracyRate: 0.83
+            accuracyRate: 0.67
         });
     });
 

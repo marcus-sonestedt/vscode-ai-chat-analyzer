@@ -1,2 +1,7 @@
 node_modules
 dist/
+.\.vscode-test\
+.vscode-test/
+
+# Local workspace settings (for personal configuration like LM Studio port)
+.vscode/settings.json

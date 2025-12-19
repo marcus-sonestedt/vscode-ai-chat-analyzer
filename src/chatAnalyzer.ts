@@ -1,28 +1,41 @@
+interface Response {
+    text: string;
+    accuracy: number;
+}
+
 export class ChatAnalyzer {
-    private responses: string[];
-    private expectedResponses: string[];
+    constructor() {}
 
-    constructor(responses: string[], expectedResponses: string[]) {
-        this.responses = responses;
-        this.expectedResponses = expectedResponses;
-    }
+    analyzeResponses(responses: Response[]): { 
+        totalResponses: number; 
+        accurateResponses: number; 
+        accuracyRate: number;
+        lowAccuracyResponses?: Response[];
+    } {
+        const totalResponses = responses.length;
+        
+        if (totalResponses === 0) {
+            return {
+                totalResponses: 0,
+                accurateResponses: 0,
+                accuracyRate: 0
+            };
+        }
 
-    analyzeResponses(): { accuracy: number; report: string } {
-        let correctCount = 0;
+        const accurateResponses = responses.filter(r => r.accuracy >= 0.8).length;
+        const accuracyRate = Math.round((accurateResponses / totalResponses) * 100) / 100;
+        const lowAccuracyResponses = responses.filter(r => r.accuracy < 0.5);
 
-        this.responses.forEach((response, index) => {
-            if (response === this.expectedResponses[index]) {
-                correctCount++;
-            }
-        });
+        const result: any = {
+            totalResponses,
+            accurateResponses,
+            accuracyRate
+        };
 
-        const accuracy = (correctCount / this.responses.length) * 100;
-        const report = this.generateReport(correctCount, this.responses.length);
+        if (lowAccuracyResponses.length > 0) {
+            result.lowAccuracyResponses = lowAccuracyResponses;
+        }
 
-        return { accuracy, report };
-    }
-
-    private generateReport(correctCount: number, totalCount: number): string {
-        return `Analysis Report:\nCorrect Responses: ${correctCount}\nTotal Responses: ${totalCount}\nAccuracy: ${((correctCount / totalCount) * 100).toFixed(2)}%`;
+        return result;
     }
 }

@@ -8,7 +8,8 @@
     "vscode": "^1.60.0"
   },
   "activationEvents": [
-    "onCommand:vscode-ai-chat-analyzer.analyzeChat"
+    "onCommand:vscode-ai-chat-analyzer.analyzeChat",
+    "onChatParticipant"
   ],
   "main": "./src/extension.ts",
   "contributes": {
@@ -17,21 +18,64 @@
         "command": "vscode-ai-chat-analyzer.analyzeChat",
         "title": "Analyze AI Chat"
       }
-    ]
+    ],
+    "chatParticipants": [
+      {
+        "id": "vscode-ai-chat-analyzer.feedback",
+        "name": "agentsfeedback",
+        "description": "Captures chat feedback to analyze and update AGENTS.md",
+        "isSticky": true
+      }
+    ],
+    "configuration": {
+      "title": "AI Chat Analyzer",
+      "properties": {
+        "aiChatAnalyzer.analyzer": {
+          "type": "string",
+          "enum": ["copilot", "lmstudio", "fake"],
+          "default": "copilot",
+          "description": "The analyzer to use for generating suggestions: 'copilot' for GitHub Copilot models, 'lmstudio' for local LM Studio, or 'fake' for testing with hardcoded responses."
+        },
+        "aiChatAnalyzer.copilotModel": {
+          "type": "string",
+          "default": "gpt-4o-mini",
+          "description": "The GitHub Copilot model family to use (e.g., 'gpt-4o-mini', 'gpt-4o', 'gpt-3.5-turbo'). Only used when analyzer is set to 'copilot'."
+        },
+        "aiChatAnalyzer.lmStudioEndpoint": {
+          "type": "string",
+          "default": "http://localhost:1234",
+          "description": "The LM Studio server endpoint URL. Only used when analyzer is set to 'lmstudio'."
+        },
+        "aiChatAnalyzer.lmStudioModel": {
+          "type": "string",
+          "default": "",
+          "description": "Optional: The specific model name to use in LM Studio. Leave empty to use the currently loaded model. Only used when analyzer is set to 'lmstudio'."
+        }
+      }
+    }
   },
   "scripts": {
-    "test": "npm run compile && node ./test/runTest.js",
+    "test": "npm run compile && node ./dist/test/runTest.js",
+    "test:integration": "npm run compile && node ./dist/test/integration/runIntegrationTest.js",
+    "test:integration:copilot": "npm run compile && cross-env MOCHA_GREP=CopilotSuggestionAnalyzer node ./dist/test/integration/runIntegrationTest.js",
+    "test:integration:lmstudio": "npm run compile && cross-env MOCHA_GREP=LMStudioSuggestionAnalyzer node ./dist/test/integration/runIntegrationTest.js",
+    "test:integration:fake": "npm run compile && cross-env MOCHA_GREP=FakeSuggestionAnalyzer node ./dist/test/integration/runIntegrationTest.js",
     "compile": "tsc -p ./tsconfig.json",
     "watch": "tsc -watch -p ./tsconfig.json"
   },
   "devDependencies": {
     "@types/chai": "^4.3.0",
+    "@types/glob": "^8.1.0",
     "@types/mocha": "^9.1.0",
     "@types/node": "^16.x",
+    "@types/sinon": "^10.0.0",
     "@types/vscode": "^1.60.0",
     "@vscode/test-electron": "^2.1.0",
     "chai": "^4.3.4",
+    "cross-env": "^7.0.3",
+    "glob": "^13.0.0",
     "mocha": "^11.7.5",
+    "sinon": "^15.0.0",
     "typescript": "^4.4.3"
   }
 }
