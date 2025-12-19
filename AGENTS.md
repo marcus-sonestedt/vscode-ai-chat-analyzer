@@ -14,10 +14,21 @@ The VS Code AI Chat Analyzer is a Visual Studio Code extension designed to:
 
 ## Architecture
 
-### Current Flow (Single Response with Binary Feedback)
-The extension processes **one chat response at a time** based on user feedback:
+### Current Flow (Interactive Chat Participant)
+The extension provides an interactive chat participant for natural language feedback:
 
-1. User interacts with a chat participant and gives feedback (upvote/downvote)
+1. User invokes `@agentsfeedback` with feedback text or slash command
+2. Chat participant extracts conversation history from previous turns
+3. References (`#file`, `#selection`) are resolved and included
+4. Command-specific prefixes are applied (for `/learn`, `/stop`, `/remember`)
+5. AI analyzer generates suggestions based on feedback and AGENTS.md context
+6. User selects which suggestions to apply via QuickPick UI
+7. Selected suggestions are appended to AGENTS.md
+
+### Alternative: Binary Feedback Flow
+The extension also captures upvote/downvote feedback:
+
+1. User interacts with the chat participant and gives feedback (upvote/downvote)
 2. Feedback is converted to accuracy: Upvote → 0.9, Downvote → 0.3
 3. Single `ChatResponse` is created and passed through the analysis pipeline
 4. AI analyzer generates suggestions based on the single response and AGENTS.md context
@@ -29,12 +40,21 @@ The extension processes **one chat response at a time** based on user feedback:
 #### 1. Extension Entry Point (`src/extension.ts`)
 **Purpose**: Registers VS Code commands, chat participant, and feedback handlers
 
-**Chat Participant**: `vscode-ai-chat-analyzer.feedback`
-- Creates a chat participant to capture chat interactions
+**Chat Participant**: `vscode-ai-chat-analyzer.feedback` (invoked as `@agentsfeedback`)
+- Creates a chat participant for natural language feedback
+- Supports slash commands: `/learn`, `/stop`, `/remember`, `/show`
+- Reads conversation history from previous `@agentsfeedback` turns
+- Processes `#file`, `#selection`, and other VS Code references
 - Registers `onDidReceiveFeedback` handler for upvote/downvote events
 - Converts binary feedback to accuracy scores (Helpful = 0.9, Unhelpful = 0.3)
 - Creates a single `ChatResponse` from feedback metadata
 - Delegates to `SuggestionProvider` for analysis
+
+**Slash Commands**:
+- `/learn <instruction>`: Reinforce positive patterns (prefixes with "POSITIVE PATTERN TO REINFORCE")
+- `/stop <instruction>`: Correct bad behaviors (prefixes with "NEGATIVE BEHAVIOR TO STOP")
+- `/remember <instruction>`: Add project-specific rules (prefixes with "PROJECT-SPECIFIC RULE TO REMEMBER")
+- `/show`: Display current AGENTS.md content without modification
 
 **Factory Functions**:
 - `createAnalyzer()`: Returns `ISuggestionAnalyzer` based on `aiChatAnalyzer.analyzer` config
@@ -183,6 +203,10 @@ interface AnalysisReport {
      - ChatAnalyzer accuracy calculations
      - Extension activation and registration
      - Chat participant registration
+     - Slash command handling (`/learn`, `/stop`, `/remember`, `/show`)
+     - Command prefix generation
+     - Conversation history extraction
+     - Reference processing
      - Feedback-to-accuracy conversion logic (upvote/downvote)
      - Command registration verification
 
@@ -242,9 +266,9 @@ vsce package
 4. No historical trend analysis across multiple sessions
 
 ### Suggested Improvements
-1. **Granular Feedback**: Support more nuanced feedback beyond binary upvote/downvote
+1. **Granular Feedback**: ✅ IMPLEMENTED - Natural language feedback via `@agentsfeedback` chat participant
 2. **Advanced Parsing**: Support more complex AGENTS.md formats (lists, code blocks, etc.)
-3. **Context Capture**: Include chat context (prompt, conversation history) in analysis
+3. **Context Capture**: ✅ IMPLEMENTED - Includes chat context (prompt, conversation history) in analysis
 4. **Historical Tracking**: Store analysis history and identify patterns over time
 5. **Multi-file Support**: Handle multiple AGENTS.md files in monorepos
 6. **UI Enhancements**: Add webview for rich analysis visualization and feedback history

@@ -53,8 +53,6 @@ export class CopilotSuggestionAnalyzer implements ISuggestionAnalyzer {
             agentsData
         );
 
-        console.log('[Copilot] System prompt length:', systemPrompt.length, 'chars');
-        console.log('[Copilot] User prompt length:', userPrompt.length, 'chars');
         console.log('[Copilot] System prompt preview:', systemPrompt.substring(0, 150) + '...');
         console.log('[Copilot] User prompt preview:', userPrompt.substring(0, 150) + '...');
 

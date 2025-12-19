@@ -4,6 +4,10 @@
 The `vscode-ai-chat-analyzer` is a Visual Studio Code extension designed to analyze AI chat responses after completion and suggest updates to the `AGENTS.md` file based on the accuracy of the responses. This tool aims to enhance the quality of AI interactions by providing actionable insights for improving agent responses.
 
 ## Features
+- **Interactive Chat Participant**: Use `@agentsfeedback` in VS Code chat to provide natural language feedback
+- **Slash Commands**: Quick actions with `/learn`, `/stop`, `/remember`, and `/show` commands
+- **Conversation History**: Automatically includes previous turns from the conversation for context
+- **Reference Support**: Include `#selection`, `#file`, and `#editor` references in your feedback
 - **Intelligent Analysis**: Uses LLM-powered analyzers to generate actionable suggestions for improving AGENTS.md
 - **Multiple Analyzer Options**:
   - **GitHub Copilot** (default): Uses VS Code's integrated Copilot models (gpt-4o-mini by default)
@@ -28,11 +32,53 @@ The `vscode-ai-chat-analyzer` is a Visual Studio Code extension designed to anal
    ```
 
 ## Usage
-1. Open Visual Studio Code.
-2. Load the extension by navigating to the Extensions view (`Ctrl+Shift+X`).
-3. Search for `vscode-ai-chat-analyzer` and install it.
-4. After installation, the extension will activate automatically when you start a chat session.
-5. Upon completion of a chat, the extension will analyze the responses and provide suggestions for updating the `AGENTS.md` file.
+
+### Interactive Chat Participant
+
+The primary way to use this extension is through the `@agentsfeedback` chat participant in VS Code's chat panel:
+
+```
+@agentsfeedback always create unit tests when adding new functions
+@agentsfeedback stop hallucinating JavaScript syntax in Go files
+@agentsfeedback remember to use dependency injection in this project
+```
+
+### Slash Commands
+
+| Command | Usage | Purpose |
+|---------|-------|--------|
+| `/learn` | `@agentsfeedback /learn always create tests` | Reinforce positive patterns |
+| `/stop` | `@agentsfeedback /stop suggesting JS in Go` | Correct bad behaviors |
+| `/remember` | `@agentsfeedback /remember use pytest not unittest` | Add project-specific rules |
+| `/show` | `@agentsfeedback /show` | View current AGENTS.md content |
+
+### Context and References
+
+You can include additional context using VS Code's reference syntax:
+- `#selection` - Include currently selected code
+- `#file:path/to/file.ts` - Reference a specific file
+- `#editor` - Include the current editor content
+
+Example:
+```
+@agentsfeedback /stop #selection This pattern causes memory leaks, always use cleanup functions
+```
+
+### Conversation History
+
+The chat participant automatically includes previous turns from the same `@agentsfeedback` conversation, allowing for follow-up refinements:
+
+```
+@agentsfeedback always validate input parameters
+@agentsfeedback also add specific validation for email formats
+```
+
+### Installation
+
+1. Open Visual Studio Code
+2. Go to Extensions view (`Ctrl+Shift+X`)
+3. Search for `vscode-ai-chat-analyzer` and install it
+4. The extension activates automatically and registers the `@agentsfeedback` chat participant
 
 ## Development
 

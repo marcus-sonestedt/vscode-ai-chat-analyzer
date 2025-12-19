@@ -23,8 +23,26 @@
       {
         "id": "vscode-ai-chat-analyzer.feedback",
         "name": "agentsfeedback",
-        "description": "Captures chat feedback to analyze and update AGENTS.md",
-        "isSticky": true
+        "description": "Tell me what to learn from this conversation - e.g. 'always create tests' or 'stop hallucinating JS in Go code'. I'll update AGENTS.md with your feedback.",
+        "isSticky": true,
+        "commands": [
+          {
+            "name": "learn",
+            "description": "Learn a positive pattern to reinforce (e.g., /learn always create tests)"
+          },
+          {
+            "name": "stop",
+            "description": "Stop a bad behavior (e.g., /stop suggesting JavaScript in Go files)"
+          },
+          {
+            "name": "remember",
+            "description": "Remember a project-specific rule (e.g., /remember use pytest not unittest)"
+          },
+          {
+            "name": "show",
+            "description": "Show the current AGENTS.md content"
+          }
+        ]
       }
     ],
     "configuration": {
